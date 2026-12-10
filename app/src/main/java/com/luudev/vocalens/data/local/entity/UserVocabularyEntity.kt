@@ -17,5 +17,6 @@ data class UserVocabularyEntity(
     val reviewCount: Int = 0,
     val correctCount: Int = 0,
     val updatedAt: Long,
-    val reviewIntervalDays: Int? = null
+    val reviewIntervalDays: Int? = null,
+    val scheduleReviewedAt: Long? = null
 )

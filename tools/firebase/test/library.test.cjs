@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, deleteDoc, serverTimestamp, collection, getDocs } = require('firebase/firestore');
+const { doc, setDoc, getDoc, deleteDoc, serverTimestamp, collection, getDocs, writeBatch } = require('firebase/firestore');
 let environment;
 const uid = `library-${Date.now()}`;
+const scheduleUid = `${uid}-schedule`;
 const word = () => ({ wordId: 'fish', english: 'fish', phonetic: '/fɪʃ/', meaning: 'cá',
   partOfSpeech: 'noun', exampleSentence: null, category: 'Objects', createdAt: 1, savedAt: 1,
   deleted: false, serverUpdatedAt: serverTimestamp() });
@@ -20,6 +21,9 @@ after(async () => {
       const db = context.firestore();
       for (const [kind, id] of [['vocabulary','fish'], ['collections','animals'], ['items','membership']]) {
         await deleteDoc(doc(db, 'users', uid, kind, id));
+      }
+      for (const kind of ['vocabulary', 'reviewSchedules']) {
+        await deleteDoc(doc(db, 'users', scheduleUid, kind, 'fish'));
       }
     });
     await environment.cleanup();
@@ -53,4 +57,39 @@ test('library is private to owner; validates words, collections and memberships;
   await assertSucceeds(setDoc(item, { collectionId: 'animals', wordId: 'fish', deleted: true, serverUpdatedAt: serverTimestamp() }));
   await assertSucceeds(setDoc(group, { collectionId: 'animals', deleted: true, serverUpdatedAt: serverTimestamp() }));
   await assertFails(setDoc(doc(own, 'leaderboard', uid), { totalXp: 1000 }));
+});
+
+test('review schedules are private and must match a currently saved word', async () => {
+  const own = environment.authenticatedContext(scheduleUid).firestore();
+  const other = environment.authenticatedContext('other-user').firestore();
+  const guest = environment.unauthenticatedContext().firestore();
+  const ref = db => doc(db, 'users', scheduleUid, 'reviewSchedules', 'fish');
+  const wordRef = doc(own, 'users', scheduleUid, 'vocabulary', 'fish');
+  const schedule = () => ({ wordId: 'fish', wordSavedAt: 1, reviewedAt: 2, nextReviewAt: 3,
+    reviewIntervalDays: 1, deleted: false, serverUpdatedAt: serverTimestamp() });
+
+  await assertFails(setDoc(ref(own), schedule()));
+  await assertSucceeds(setDoc(wordRef, word()));
+  await assertSucceeds(setDoc(ref(own), schedule()));
+  await assertSucceeds(getDoc(ref(own)));
+  await assertFails(getDoc(ref(other)));
+  await assertFails(getDoc(ref(guest)));
+  await assertFails(getDocs(collection(other, 'users', scheduleUid, 'reviewSchedules')));
+  await assertFails(setDoc(ref(other), schedule()));
+  await assertFails(setDoc(ref(own), { ...schedule(), reviewIntervalDays: 2 }));
+  await assertFails(setDoc(ref(own), { ...schedule(), nextReviewAt: 1 }));
+  await assertFails(setDoc(ref(own), { ...schedule(), wordSavedAt: 10 }));
+  await assertFails(setDoc(ref(own), { ...schedule(), totalXp: 1000 }));
+  await assertFails(deleteDoc(ref(own)));
+
+  const deletion = writeBatch(own);
+  const tombstone = { wordId: 'fish', deleted: true, serverUpdatedAt: serverTimestamp() };
+  deletion.set(wordRef, tombstone);
+  deletion.set(ref(own), tombstone);
+  await assertSucceeds(deletion.commit());
+  assert.equal((await getDoc(ref(own))).data().deleted, true);
+  await assertFails(setDoc(ref(own), schedule()));
+  await assertSucceeds(setDoc(wordRef, { ...word(), savedAt: 5 }));
+  await assertFails(setDoc(ref(own), schedule()));
+  await assertSucceeds(setDoc(ref(own), { ...schedule(), wordSavedAt: 5, reviewedAt: 6, nextReviewAt: 7 }));
 });

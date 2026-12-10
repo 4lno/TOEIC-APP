@@ -102,7 +102,11 @@ WorkManager chạy khi đăng nhập, có thay đổi local (gom sự kiện tro
 
 Lần đầu tự đưa thư viện cũ vào hàng đợi. Sau đó gom thay đổi theo document, ghi batch tối đa 100 bản ghi, tải tăng dần theo `serverUpdatedAt` do server cấp, phân trang 100 bản ghi. Tải lặp mốc timestamp cuối để không bỏ qua bản ghi có cùng thời gian. Dấu xóa (`deleted: true`) được giữ trên cloud để truyền việc xóa sang thiết bị khác, không tự dọn bằng TTL. Đồng bộ vẫn sử dụng lượt đọc/ghi Firestore; mỗi lần yêu cầu có thể đọc lại các bản ghi tại mốc cuối, dù không có dữ liệu mới.
 
-Quy tắc xung đột: thao tác local đang chờ được gửi trước; với cùng document, bản ghi được server nhận sau cùng thắng. Không dựa vào đồng hồ thiết bị để phân xử. Thư viện có thể hợp nhất các từ/bộ sưu tập khác ID; không hợp nhất nội dung hai bản sửa cùng một bộ sưu tập. Lịch sử ôn, tiến độ học, profile và XP cá nhân cũ không thuộc phạm vi đồng bộ thư viện. Xóa từ đang có lượt ôn hoạt động sẽ được hoãn bởi ràng buộc Room; hoàn thành lượt ôn rồi bấm Đồng bộ lại.
+Với từ vựng và bộ sưu tập, thao tác local đang chờ được gửi trước và bản ghi được server nhận sau cùng thắng. Xóa từ đang có lượt ôn hoạt động sẽ được hoãn bởi ràng buộc Room. Hoàn thành lượt ôn rồi bấm **Đồng bộ** lại.
+
+Lịch ôn dùng collection `users/{uid}/reviewSchedules/{wordId}`. Room v5 lưu thêm thời điểm đánh giá tạo lịch và đưa lịch đã có vào hàng đợi ở lần đồng bộ đầu. Mỗi lần đổi lịch, Room lưu kết quả và ghi hàng đợi trong cùng giao dịch. Khi tải về, app áp dụng lịch sau khi đã đồng bộ từ vựng. Lịch sử đánh giá, tiến độ bài học, profile và XP cá nhân cũ nằm ngoài phạm vi của luồng này.
+
+Giao dịch Firestore giữ lịch của lượt đánh giá mới hơn. Nếu hai lượt có cùng thời điểm, app chọn ngày đến hạn sớm hơn. Mỗi lịch gắn với lần lưu từ qua `wordSavedAt`. Xóa rồi lưu lại từ tạo một lần lưu mới, giúp lịch cũ từ thiết bị ngoại tuyến không gắn vào từ vừa lưu lại. Thời điểm server nhận bản ghi dùng để tải thay đổi theo từng đợt.
 
 Chạy test Rules riêng (dừng Emulator đang chạy ở các port tương ứng trước khi dùng):
 

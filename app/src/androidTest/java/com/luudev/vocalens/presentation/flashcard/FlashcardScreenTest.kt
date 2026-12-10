@@ -140,7 +140,8 @@ class FlashcardScreenTest {
             vocabulary.saveWord("A", VocabularyWord("cup", "Cup", "", "Cốc", VocabularyCategory.Objects))
             vocabulary.saveWord("A", VocabularyWord("pen", "Pen", "", "Bút", VocabularyCategory.Objects))
             val tomorrow = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            db.vocabularyDao().saveReviewSchedule("A", "pen", tomorrow, 1)
+            db.vocabularyDao().saveReviewSchedule("A", "pen", tomorrow, 1,
+                today.atStartOfDay(zone).toInstant().toEpochMilli())
         }
         compose.waitUntil(5_000) { vm.uiState.availableWords.size == 3 && vm.uiState.dueWords.size == 1 }
         compose.onNodeWithText("Ôn từ đến hạn").performScrollTo().performClick()

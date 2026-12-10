@@ -2,9 +2,24 @@ package com.luudev.vocalens.data.local.dao
 
 import androidx.room.*
 import com.luudev.vocalens.data.local.entity.*
+import com.luudev.vocalens.domain.model.FlashcardSchedule
 import kotlinx.coroutines.flow.Flow
 
-data class VocabularyReviewProgress(val lastReviewedAt: Long?, val reviewIntervalDays: Int?)
+data class VocabularyReviewProgress(
+    val savedAt: Long,
+    val lastReviewedAt: Long?,
+    val nextReviewAt: Long?,
+    val reviewIntervalDays: Int?,
+    val scheduleReviewedAt: Long?
+) {
+    val schedule: FlashcardSchedule?
+        get() {
+            val days = reviewIntervalDays ?: return null
+            val due = nextReviewAt ?: return null
+            val reviewed = scheduleReviewedAt ?: return null
+            return FlashcardSchedule(days, due, reviewed)
+        }
+}
 
 @Dao
 abstract class VocabularyDao {
@@ -15,12 +30,18 @@ abstract class VocabularyDao {
         WHERE uv.userId = :userId AND uv.nextReviewAt < :before
         ORDER BY uv.nextReviewAt, uv.vocabularyId""")
     abstract fun observeDueWords(userId: String, before: Long): Flow<List<VocabularyEntity>>
-    @Query("""SELECT lastReviewedAt, reviewIntervalDays FROM user_vocabulary
+    @Query("""SELECT savedAt, lastReviewedAt, nextReviewAt, reviewIntervalDays, scheduleReviewedAt FROM user_vocabulary
         WHERE userId = :userId AND vocabularyId = :wordId""")
     abstract suspend fun reviewProgress(userId: String, wordId: String): VocabularyReviewProgress?
-    @Query("""UPDATE user_vocabulary SET nextReviewAt = :nextReviewAt, reviewIntervalDays = :intervalDays
+    @Query("""UPDATE user_vocabulary SET nextReviewAt = :nextReviewAt, reviewIntervalDays = :intervalDays,
+        scheduleReviewedAt = :reviewedAt
         WHERE userId = :userId AND vocabularyId = :wordId""")
-    abstract suspend fun saveReviewSchedule(userId: String, wordId: String, nextReviewAt: Long, intervalDays: Int)
+    abstract suspend fun saveReviewSchedule(userId: String, wordId: String, nextReviewAt: Long, intervalDays: Int, reviewedAt: Long)
+
+    @Query("""UPDATE user_vocabulary SET savedAt = :savedAt, nextReviewAt = NULL, reviewIntervalDays = NULL,
+        scheduleReviewedAt = NULL
+        WHERE userId = :userId AND vocabularyId = :wordId AND savedAt != :savedAt""")
+    abstract suspend fun applyRemoteSavedAt(userId: String, wordId: String, savedAt: Long)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertContent(word: VocabularyEntity)
     @Query("SELECT * FROM vocabulary WHERE vocabularyId = :id")
