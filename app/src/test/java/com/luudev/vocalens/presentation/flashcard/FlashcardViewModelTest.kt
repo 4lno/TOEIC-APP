@@ -42,11 +42,13 @@ class FlashcardViewModelTest {
         override suspend fun deleteWord(userId: String, wordId: String) = Unit
     }
     private class Repository : FlashcardRepository {
+        val dueWords = MutableStateFlow<List<VocabularyWord>>(emptyList())
         val starts = mutableListOf<String>()
         val reviews = mutableListOf<Pair<String, FlashcardReview>>()
         var abandoned = false
         var failed = false
         var latency = 0L
+        override fun observeDueWords(userId: String) = if (userId == "A") dueWords else flowOf(emptyList())
         override suspend fun start(userId: String, sessionId: String, startedAt: Long) { starts += sessionId }
         override suspend fun review(userId: String, review: FlashcardReview) {
             delay(latency)
@@ -60,8 +62,27 @@ class FlashcardViewModelTest {
     }
     private fun vm(repo: Repository) = FlashcardViewModel(GetSavedVocabulary(vocabulary),
         StartFlashcards(repo), RateFlashcard(repo), AbandonFlashcards(repo),
+        ObserveDueFlashcards(repo),
         ObserveCollections(collections), ObserveCollectionWords(collections), now = { clock }, monotonic = { clock })
         .apply { onUserChanged("A"); setShuffled(false); setForeground(true) }
+
+    @Test fun dueRoundUsesOnlyDueWordsAcrossCollections() = runTest {
+        val repo = Repository()
+        val vm = vm(repo)
+        runCurrent()
+        vm.startDue()
+        assertTrue(repo.starts.isEmpty())
+        vm.selectCollection("books")
+        repo.dueWords.value = listOf(phone)
+        runCurrent()
+        vm.startDue()
+        runCurrent()
+        assertEquals(listOf(phone), vm.uiState.cards)
+        assertEquals(FlashcardStage.Studying, vm.uiState.stage)
+        vm.onUserChanged("B")
+        runCurrent()
+        assertTrue(vm.uiState.dueWords.isEmpty())
+    }
 
     @Test fun collectionAndRevealAreRequiredBeforeRatingAndFinalReviewCompletes() = runTest {
         val repo = Repository()

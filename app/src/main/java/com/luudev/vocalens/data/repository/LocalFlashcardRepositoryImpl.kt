@@ -5,10 +5,20 @@ import com.luudev.vocalens.data.local.database.VocabLensDatabase
 import com.luudev.vocalens.data.local.entity.StudySessionEntity
 import com.luudev.vocalens.data.local.entity.VocabularyReviewEntity
 import com.luudev.vocalens.data.local.entity.XpSyncEntity
+import com.luudev.vocalens.data.mapper.toDomain
 import com.luudev.vocalens.data.sync.XpSyncScheduler
 import com.luudev.vocalens.domain.model.FlashcardReview
-import com.luudev.vocalens.domain.usecase.CalculateFlashcardXp
 import com.luudev.vocalens.domain.repository.FlashcardRepository
+import com.luudev.vocalens.domain.usecase.CalculateFlashcardXp
+import com.luudev.vocalens.domain.usecase.ScheduleFlashcardReview
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 class LocalFlashcardRepositoryImpl(
     private val database: VocabLensDatabase,
@@ -16,6 +26,22 @@ class LocalFlashcardRepositoryImpl(
     private val syncScheduler: XpSyncScheduler? = null
 ) : FlashcardRepository {
     private val study = database.studyDao()
+    private val vocabulary = database.vocabularyDao()
+    private val scheduleReview = ScheduleFlashcardReview()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeDueWords(userId: String) = flow {
+        while (true) {
+            val now = Instant.now()
+            val zone = ZoneId.systemDefault()
+            val tomorrow = now.atZone(zone).toLocalDate().plusDays(1)
+                .atStartOfDay(zone).toInstant().toEpochMilli()
+            emit(tomorrow)
+            delay((tomorrow - now.toEpochMilli()).coerceIn(1, 60_000))
+        }
+    }.distinctUntilChanged().flatMapLatest { before ->
+        vocabulary.observeDueWords(userId, before).map { words -> words.map { it.toDomain() } }
+    }
 
     override suspend fun start(userId: String, sessionId: String, startedAt: Long) = database.withTransaction {
         // Recover sessions interrupted by process death before opening a new deck.
@@ -27,12 +53,21 @@ class LocalFlashcardRepositoryImpl(
 
     override suspend fun review(userId: String, review: FlashcardReview) {
         database.withTransaction {
-            study.recordReview(VocabularyReviewEntity(
+            val progress = vocabulary.reviewProgress(userId, review.wordId)
+            val recorded = study.recordReview(VocabularyReviewEntity(
                 userId = userId, reviewId = "${review.sessionId}:${review.wordId}",
                 sessionId = review.sessionId, vocabularyId = review.wordId,
                 reviewMode = "SELF_RATED", rating = review.rating.name,
                 responseDurationMs = review.responseDurationMs, reviewedAt = review.reviewedAt
             ))
+            if (recorded) {
+                val previous = checkNotNull(progress)
+                val schedule = scheduleReview(review.rating, previous.reviewIntervalDays, previous.lastReviewedAt,
+                    review.reviewedAt, ZoneId.systemDefault())
+                if (schedule != null) {
+                    vocabulary.saveReviewSchedule(userId, review.wordId, schedule.nextReviewAt, schedule.intervalDays)
+                }
+            }
             if (review.completed) {
                 val session = requireNotNull(study.session(userId, review.sessionId))
                 val earnedXp = calculateFlashcardXp(

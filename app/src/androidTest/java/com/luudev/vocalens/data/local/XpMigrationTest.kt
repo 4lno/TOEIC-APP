@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.luudev.vocalens.data.local.database.VocabLensDatabase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.json.JSONArray
@@ -49,12 +50,14 @@ class XpMigrationTest {
                 old.version = 1
             }
             val migrated = Room.databaseBuilder(context, VocabLensDatabase::class.java, name)
-                .addMigrations(VocabLensDatabase.MIGRATION_1_2, VocabLensDatabase.MIGRATION_2_3).build()
+                .addMigrations(VocabLensDatabase.MIGRATION_1_2, VocabLensDatabase.MIGRATION_2_3,
+                    VocabLensDatabase.MIGRATION_3_4).build()
             try {
                 assertEquals(50, migrated.studyDao().session("A", "legacy")!!.earnedXp)
                 assertEquals(0, migrated.xpSyncDao().pending("A").size)
                 assertEquals("cá", migrated.vocabularyDao().content("fish")!!.meaningVi)
                 assertEquals(0, migrated.librarySyncDao().pending("A").size)
+                assertNull(checkNotNull(migrated.vocabularyDao().reviewProgress("A", "fish")).reviewIntervalDays)
             } finally {
                 migrated.close()
             }

@@ -22,6 +22,7 @@ data class FlashcardUiState(
     val collections: List<VocabularyCollection> = emptyList(),
     val collectionId: String? = null,
     val collectionWords: List<VocabularyWord> = emptyList(),
+    val dueWords: List<VocabularyWord> = emptyList(),
     val shuffled: Boolean = true,
     val meaningFirst: Boolean = false,
     val cards: List<VocabularyWord> = emptyList(),
@@ -45,6 +46,7 @@ class FlashcardViewModel(
     private val startFlashcards: StartFlashcards,
     private val rateFlashcard: RateFlashcard,
     private val abandonFlashcards: AbandonFlashcards,
+    private val observeDueFlashcards: ObserveDueFlashcards,
     private val observeCollections: ObserveCollections? = null,
     private val observeCollectionWords: ObserveCollectionWords? = null,
     private val now: () -> Long = System::currentTimeMillis,
@@ -86,12 +88,14 @@ class FlashcardViewModel(
         observation?.cancel()
         observation = viewModelScope.launch {
             try {
-                combine(getSavedVocabulary(userId), observeCollections?.invoke(userId) ?: flowOf(emptyList())) { words, groups ->
-                    words to groups
-                }.collect { (words, groups) ->
+                combine(getSavedVocabulary(userId), observeCollections?.invoke(userId) ?: flowOf(emptyList()),
+                    observeDueFlashcards(userId)) { words, groups, dueWords ->
+                    Triple(words, groups, dueWords)
+                }.collect { (words, groups, dueWords) ->
                     if (owner == userId) {
                         baseReady = true
-                        uiState = uiState.copy(availableWords = words, collections = groups, loading = collectionLoading)
+                        uiState = uiState.copy(availableWords = words, collections = groups,
+                            dueWords = dueWords, loading = collectionLoading)
                         if (uiState.collectionId != null && groups.none { it.id == uiState.collectionId }) {
                             collectionObservation?.cancel()
                             collectionLoading = false
@@ -144,11 +148,19 @@ class FlashcardViewModel(
     fun setMeaningFirst(value: Boolean) { if (!uiState.busy) uiState = uiState.copy(meaningFirst = value) }
 
     fun start(difficultOnly: Boolean = false) {
-        val userId = owner ?: return
-        if (uiState.busy || uiState.loading || uiState.error || uiState.stage == FlashcardStage.Studying) return
         val words = if (difficultOnly) uiState.cards.filterIndexed { index, _ ->
             uiState.ratings.getOrNull(index) in setOf(FlashcardRating.AGAIN, FlashcardRating.HARD)
         }.filter { card -> uiState.availableWords.any { it.id == card.id } } else uiState.deck
+        startRound(words)
+    }
+
+    fun startDue() {
+        if (uiState.stage == FlashcardStage.Setup && uiState.dueWords.isNotEmpty()) startRound(uiState.dueWords)
+    }
+
+    private fun startRound(words: List<VocabularyWord>) {
+        val userId = owner ?: return
+        if (uiState.busy || uiState.loading || uiState.error || uiState.stage == FlashcardStage.Studying) return
         if (words.isEmpty()) { prepare(uiState.collectionId); return }
         val cards = if (uiState.shuffled) words.shuffled() else words.toList()
         val id = UUID.randomUUID().toString()

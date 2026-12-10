@@ -34,7 +34,7 @@ import com.luudev.vocalens.presentation.theme.KoiColors
 fun FlashcardScreen(
     state: FlashcardUiState, onBack: () -> Unit,
     onCollection: (String?) -> Unit, onShuffle: (Boolean) -> Unit, onReverse: (Boolean) -> Unit,
-    onStart: () -> Unit, onReveal: () -> Unit, onRate: (FlashcardRating) -> Unit,
+    onStart: () -> Unit, onStartDue: () -> Unit, onReveal: () -> Unit, onRate: (FlashcardRating) -> Unit,
     onRetry: () -> Unit, onDifficult: () -> Unit, onSetup: () -> Unit,
     onOpenVocabulary: () -> Unit, onSpeak: (VocabularyWord) -> Unit
 ) {
@@ -65,7 +65,7 @@ fun FlashcardScreen(
                     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (state.error) ErrorNotice(state.busy, onRetry)
                     when (state.stage) {
-                        FlashcardStage.Setup -> SetupContent(state, onCollection, onShuffle, onReverse)
+                        FlashcardStage.Setup -> SetupContent(state, onCollection, onShuffle, onReverse, onStartDue)
                         FlashcardStage.Studying -> state.current?.let {
                             StudyCard(it, state.meaningFirst, state.revealed, state.busy, onReveal, onSpeak)
                         }
@@ -98,12 +98,29 @@ private fun StudyProgress(state: FlashcardUiState) {
 
 @Composable
 private fun SetupContent(state: FlashcardUiState, onCollection: (String?) -> Unit,
-    onShuffle: (Boolean) -> Unit, onReverse: (Boolean) -> Unit) {
+    onShuffle: (Boolean) -> Unit, onReverse: (Boolean) -> Unit, onStartDue: () -> Unit) {
     Surface(color = KoiColors.DeepWater, shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AppIcon(AppGlyph.Flashcard, KoiColors.SoftWater, Modifier.size(32.dp))
             Text(stringResource(R.string.flashcard_setup_title), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text(stringResource(R.string.flashcard_intro), color = KoiColors.Mint, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (!state.loading && !state.error) {
+        Surface(shape = RoundedCornerShape(18.dp), color = KoiColors.Surface,
+            border = BorderStroke(1.dp, KoiColors.Outline)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionTitle(stringResource(R.string.flashcard_due_today))
+                val count = state.dueWords.size
+                Text(if (count == 0) stringResource(R.string.flashcard_due_empty)
+                    else stringResource(R.string.flashcard_due_count, count),
+                    color = KoiColors.Muted, style = MaterialTheme.typography.bodySmall)
+                if (count > 0) {
+                    OutlinedButton(onClick = onStartDue, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.flashcard_due_start))
+                    }
+                }
+            }
         }
     }
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {

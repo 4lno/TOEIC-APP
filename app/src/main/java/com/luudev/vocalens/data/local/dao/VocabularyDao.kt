@@ -4,11 +4,24 @@ import androidx.room.*
 import com.luudev.vocalens.data.local.entity.*
 import kotlinx.coroutines.flow.Flow
 
+data class VocabularyReviewProgress(val lastReviewedAt: Long?, val reviewIntervalDays: Int?)
+
 @Dao
 abstract class VocabularyDao {
     @Query("""SELECT v.* FROM vocabulary v JOIN user_vocabulary uv ON uv.vocabularyId = v.vocabularyId
         WHERE uv.userId = :userId ORDER BY uv.savedAt DESC, v.vocabularyId ASC""")
     abstract fun observeWords(userId: String): Flow<List<VocabularyEntity>>
+    @Query("""SELECT v.* FROM user_vocabulary uv JOIN vocabulary v ON uv.vocabularyId = v.vocabularyId
+        WHERE uv.userId = :userId AND uv.nextReviewAt < :before
+        ORDER BY uv.nextReviewAt, uv.vocabularyId""")
+    abstract fun observeDueWords(userId: String, before: Long): Flow<List<VocabularyEntity>>
+    @Query("""SELECT lastReviewedAt, reviewIntervalDays FROM user_vocabulary
+        WHERE userId = :userId AND vocabularyId = :wordId""")
+    abstract suspend fun reviewProgress(userId: String, wordId: String): VocabularyReviewProgress?
+    @Query("""UPDATE user_vocabulary SET nextReviewAt = :nextReviewAt, reviewIntervalDays = :intervalDays
+        WHERE userId = :userId AND vocabularyId = :wordId""")
+    abstract suspend fun saveReviewSchedule(userId: String, wordId: String, nextReviewAt: Long, intervalDays: Int)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertContent(word: VocabularyEntity)
     @Query("SELECT * FROM vocabulary WHERE vocabularyId = :id")
     abstract suspend fun content(id: String): VocabularyEntity?

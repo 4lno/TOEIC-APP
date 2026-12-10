@@ -38,6 +38,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class FlashcardScreenTest {
@@ -62,6 +64,7 @@ class FlashcardScreenTest {
         compose.runOnUiThread {
             vm = FlashcardViewModel(GetSavedVocabulary(vocabulary), StartFlashcards(repository),
                 RateFlashcard(repository), AbandonFlashcards(repository),
+                ObserveDueFlashcards(repository),
                 ObserveCollections(LocalCollectionRepositoryImpl(db.collectionDao())),
                 ObserveCollectionWords(LocalCollectionRepositoryImpl(db.collectionDao())))
             store.put("flashcard", vm)
@@ -76,7 +79,7 @@ class FlashcardScreenTest {
                         Box(Modifier.size(viewport).testTag("flashcard-viewport")) {
                             FlashcardScreen(vm.uiState, onBack = {}, onCollection = vm::selectCollection,
                                 onShuffle = vm::setShuffled, onReverse = vm::setMeaningFirst,
-                                onStart = { vm.start() }, onReveal = vm::reveal, onRate = vm::rate,
+                                onStart = { vm.start() }, onStartDue = vm::startDue, onReveal = vm::reveal, onRate = vm::rate,
                                 onRetry = vm::retry, onDifficult = { vm.start(true) },
                                 onSetup = { vm.prepare() }, onOpenVocabulary = {}, onSpeak = {})
                         }
@@ -122,6 +125,31 @@ class FlashcardScreenTest {
         compose.onNodeWithText("Quyển sách").assertExists()
         compose.onNodeWithText("Lật thẻ").assertIsDisplayed().performClick()
         compose.onNodeWithText("Book").assertExists()
+    }
+
+    @Test fun dueRoundIncludesOverdueWordsAndUpdatesTheirSchedulesAfterRating() {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val priorReview = today.minusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+        runBlocking {
+            val repository = LocalFlashcardRepositoryImpl(db)
+            repository.start("A", "previous-round", priorReview)
+            repository.review("A", FlashcardReview("previous-round", "book", FlashcardRating.GOOD,
+                priorReview + 1, 1, 1, completed = true))
+            val vocabulary = LocalVocabularyRepositoryImpl(db.vocabularyDao())
+            vocabulary.saveWord("A", VocabularyWord("cup", "Cup", "", "Cốc", VocabularyCategory.Objects))
+            vocabulary.saveWord("A", VocabularyWord("pen", "Pen", "", "Bút", VocabularyCategory.Objects))
+            val tomorrow = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            db.vocabularyDao().saveReviewSchedule("A", "pen", tomorrow, 1)
+        }
+        compose.waitUntil(5_000) { vm.uiState.availableWords.size == 3 && vm.uiState.dueWords.size == 1 }
+        compose.onNodeWithText("Ôn từ đến hạn").performScrollTo().performClick()
+        compose.waitUntil(5_000) { vm.uiState.stage == FlashcardStage.Studying }
+        compose.runOnIdle { assertEquals(listOf("book"), vm.uiState.cards.map { it.id }) }
+        compose.onNodeWithText("Lật thẻ").performClick()
+        compose.onNodeWithText("Đã nhớ").performClick()
+        compose.waitUntil(5_000) { vm.uiState.stage == FlashcardStage.Completed && vm.uiState.dueWords.isEmpty() }
+        runBlocking { assertEquals(3, db.vocabularyDao().reviewProgress("A", "book")?.reviewIntervalDays) }
     }
 
     @Test fun optionRowCanBeTappedAndEmptyCollectionOffersVocabulary() {
