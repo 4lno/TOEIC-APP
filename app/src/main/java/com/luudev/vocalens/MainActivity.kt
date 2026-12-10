@@ -12,6 +12,7 @@ import android.os.Bundle
 import com.luudev.vocalens.data.repository.LocalFlashcardRepositoryImpl
 import com.luudev.vocalens.domain.usecase.StartFlashcards
 import com.luudev.vocalens.domain.usecase.RateFlashcard
+import com.luudev.vocalens.domain.usecase.ObserveDueFlashcards
 import com.luudev.vocalens.domain.usecase.AbandonFlashcards
 import com.luudev.vocalens.presentation.flashcard.FlashcardViewModel
 import com.luudev.vocalens.presentation.camera.CameraViewModel
@@ -145,6 +146,7 @@ class MainActivity : ComponentActivity() {
                 val repository = LocalFlashcardRepositoryImpl(database, syncScheduler = xpSyncScheduler)
                 FlashcardViewModel(GetSavedVocabulary(LocalVocabularyRepositoryImpl(database.vocabularyDao())),
                     StartFlashcards(repository), RateFlashcard(repository), AbandonFlashcards(repository),
+                    ObserveDueFlashcards(repository),
                     ObserveCollections(LocalCollectionRepositoryImpl(database.collectionDao())),
                     ObserveCollectionWords(LocalCollectionRepositoryImpl(database.collectionDao())))
             }

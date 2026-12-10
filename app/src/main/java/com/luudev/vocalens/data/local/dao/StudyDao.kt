@@ -60,9 +60,12 @@ abstract class StudyDao {
         WHERE userId = :uid AND vocabularyId = :wordId""")
     protected abstract suspend fun countReview(uid: String, wordId: String, correct: Int, at: Long)
     @Transaction
-    open suspend fun recordReview(value: VocabularyReviewEntity) {
+    open suspend fun recordReview(value: VocabularyReviewEntity): Boolean {
         val old = review(value.userId, value.reviewId)
-        if (old != null) { require(old == value) { "Review ID already used for a different event" }; return }
+        if (old != null) {
+            require(old == value) { "Review ID already used for a different event" }
+            return false
+        }
         val owner = requireNotNull(session(value.userId, value.sessionId))
         require(owner.status == "ACTIVE" && owner.sessionType == "VOCAB_REVIEW")
         require(value.reviewedAt >= owner.startedAt && (value.responseDurationMs == null || value.responseDurationMs >= 0))
@@ -73,6 +76,8 @@ abstract class StudyDao {
             else -> false
         })
         require(value.reviewId.isNotBlank())
-        if (insertReview(value) != -1L) countReview(value.userId, value.vocabularyId, if (value.isCorrect == true) 1 else 0, value.reviewedAt)
+        if (insertReview(value) == -1L) return false
+        countReview(value.userId, value.vocabularyId, if (value.isCorrect == true) 1 else 0, value.reviewedAt)
+        return true
     }
 }
