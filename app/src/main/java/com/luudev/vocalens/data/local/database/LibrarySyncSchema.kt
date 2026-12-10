@@ -30,5 +30,13 @@ object LibrarySyncSchema : RoomDatabase.Callback() {
                     VALUES ($row.userId, '$stream', $row.$id, ${parent.replace("row", row)}, ${if (operation == "DELETE") 1 else 0}); END""")
             }
         }
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS library_review_schedule_update
+            AFTER UPDATE OF nextReviewAt, reviewIntervalDays, scheduleReviewedAt ON user_vocabulary
+            WHEN NEW.nextReviewAt IS NOT NULL AND NEW.reviewIntervalDays IS NOT NULL AND NEW.scheduleReviewedAt IS NOT NULL
+                AND (NEW.nextReviewAt IS NOT OLD.nextReviewAt OR NEW.reviewIntervalDays IS NOT OLD.reviewIntervalDays
+                    OR NEW.scheduleReviewedAt IS NOT OLD.scheduleReviewedAt)
+                AND NOT EXISTS (SELECT 1 FROM library_sync_cursor WHERE userId = NEW.userId AND stream = 'control' AND importing = 1)
+            BEGIN INSERT INTO library_sync_queue(userId, stream, documentId, parentId, deleted)
+            VALUES (NEW.userId, 'reviewSchedules', NEW.vocabularyId, '', 0); END""")
     }
 }

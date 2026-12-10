@@ -62,10 +62,12 @@ class LocalFlashcardRepositoryImpl(
             ))
             if (recorded) {
                 val previous = checkNotNull(progress)
-                val schedule = scheduleReview(review.rating, previous.reviewIntervalDays, previous.lastReviewedAt,
+                val lastReview = listOfNotNull(previous.lastReviewedAt, previous.scheduleReviewedAt).maxOrNull()
+                val schedule = scheduleReview(review.rating, previous.reviewIntervalDays, lastReview,
                     review.reviewedAt, ZoneId.systemDefault())
                 if (schedule != null) {
-                    vocabulary.saveReviewSchedule(userId, review.wordId, schedule.nextReviewAt, schedule.intervalDays)
+                    vocabulary.saveReviewSchedule(userId, review.wordId, schedule.nextReviewAt, schedule.intervalDays,
+                        schedule.reviewedAt)
                 }
             }
             if (review.completed) {

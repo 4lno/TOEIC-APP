@@ -8,9 +8,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface LibrarySyncDao {
     @Query("""SELECT * FROM library_sync_queue WHERE sequence IN
-        (SELECT MAX(sequence) FROM library_sync_queue WHERE userId = :uid GROUP BY stream, documentId, parentId)
+        (SELECT MAX(sequence) FROM library_sync_queue WHERE userId = :uid
+        AND (:reviewSchedules IS NULL OR (stream = 'reviewSchedules') = :reviewSchedules)
+        GROUP BY stream, documentId, parentId)
         ORDER BY CASE stream WHEN 'vocabulary' THEN 0 WHEN 'collections' THEN 1 ELSE 2 END, sequence LIMIT 100""")
-    suspend fun pending(uid: String): List<LibrarySyncEntity>
+    suspend fun pending(uid: String, reviewSchedules: Boolean? = null): List<LibrarySyncEntity>
     @Query("""DELETE FROM library_sync_queue WHERE userId = :uid AND stream = :stream
         AND documentId = :id AND parentId = :parent AND sequence <= :sequence""")
     suspend fun acknowledge(uid: String, stream: String, id: String, parent: String, sequence: Long)

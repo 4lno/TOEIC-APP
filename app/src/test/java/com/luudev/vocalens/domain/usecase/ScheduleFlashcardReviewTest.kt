@@ -2,6 +2,7 @@ package com.luudev.vocalens.domain.usecase
 
 import com.luudev.vocalens.domain.model.FlashcardRating
 import com.luudev.vocalens.domain.model.FlashcardRating.*
+import com.luudev.vocalens.domain.model.FlashcardSchedule
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -47,7 +48,7 @@ class ScheduleFlashcardReviewTest {
 
     private fun assertSchedule(rating: FlashcardRating, previousInterval: Int?, expectedDays: Int) {
         val previous = previousReview.takeIf { previousInterval != null }
-        assertEquals(FlashcardSchedule(expectedDays, startOfDay(expectedDays)),
+        assertEquals(FlashcardSchedule(expectedDays, startOfDay(expectedDays), reviewedAt),
             schedule(rating, previousInterval, previous, reviewedAt, zone))
     }
 

@@ -1,10 +1,9 @@
 package com.luudev.vocalens.domain.usecase
 
 import com.luudev.vocalens.domain.model.FlashcardRating
+import com.luudev.vocalens.domain.model.FlashcardSchedule
 import java.time.Instant
 import java.time.ZoneId
-
-data class FlashcardSchedule(val intervalDays: Int, val nextReviewAt: Long)
 
 class ScheduleFlashcardReview {
     private val intervals = listOf(1, 3, 7, 14, 30, 60)
@@ -33,6 +32,6 @@ class ScheduleFlashcardReview {
         }
         val interval = intervals[level]
         val nextReviewAt = reviewDate.plusDays(interval.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
-        return FlashcardSchedule(interval, nextReviewAt)
+        return FlashcardSchedule(interval, nextReviewAt, reviewedAt)
     }
 }
