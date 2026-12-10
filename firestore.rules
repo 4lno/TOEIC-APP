@@ -25,6 +25,24 @@ service cloud.firestore {
             && optionalText(request.resource.data, 'exampleSentence', 10000)));
       allow delete: if false;
     }
+    match /users/{uid}/reviewSchedules/{id} {
+      function validSchedule(data) {
+        let word = get(/databases/$(database)/documents/users/$(uid)/vocabulary/$(id)).data;
+        return data.keys().hasOnly(['wordId', 'wordSavedAt', 'reviewedAt', 'nextReviewAt', 'reviewIntervalDays',
+            'deleted', 'serverUpdatedAt'])
+          && data.wordSavedAt is int && data.wordSavedAt >= 0
+          && data.reviewedAt is int && data.reviewedAt >= 0
+          && data.nextReviewAt is int && data.nextReviewAt > data.reviewedAt
+          && data.reviewIntervalDays is int && data.reviewIntervalDays in [1, 3, 7, 14, 30, 60]
+          && word.deleted == false && word.savedAt == data.wordSavedAt;
+      }
+      allow read: if owner(uid);
+      allow create, update: if owner(uid) && validId(id) && request.resource.data.wordId == id
+        && common(request.resource.data) && (
+          (request.resource.data.deleted == true && request.resource.data.keys().hasOnly(['wordId', 'deleted', 'serverUpdatedAt']))
+          || (request.resource.data.deleted == false && validSchedule(request.resource.data)));
+      allow delete: if false;
+    }
     match /users/{uid}/collections/{id} {
       allow read: if owner(uid);
       allow create, update: if owner(uid) && validId(id) && request.resource.data.collectionId == id

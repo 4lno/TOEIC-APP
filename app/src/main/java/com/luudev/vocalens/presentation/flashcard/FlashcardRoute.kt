@@ -56,6 +56,7 @@ fun FlashcardRoute(viewModel: FlashcardViewModel, soundEnabled: Boolean, onBack:
         FlashcardScreen(state, onBack = { viewModel.requestExit(onBack) },
             onCollection = viewModel::selectCollection, onShuffle = viewModel::setShuffled,
             onReverse = viewModel::setMeaningFirst, onStart = { viewModel.start() },
+            onStartDue = viewModel::startDue,
             onReveal = viewModel::reveal, onRate = viewModel::rate, onRetry = viewModel::retry,
             onDifficult = { viewModel.start(difficultOnly = true) },
             onSetup = { viewModel.prepare(state.collectionId) }, onOpenVocabulary = onOpenVocabulary,

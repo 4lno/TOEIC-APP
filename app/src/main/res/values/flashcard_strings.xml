@@ -7,6 +7,10 @@
     <string name="flashcard_shuffle">Trộn thứ tự thẻ</string>
     <string name="flashcard_reverse">Đoán từ tiếng Anh</string>
     <string name="flashcard_start">Bắt đầu ôn tập</string>
+    <string name="flashcard_due_today">Đến hạn ôn hôm nay</string>
+    <string name="flashcard_due_count">%1$d từ đến hạn, gồm cả từ quá hạn</string>
+    <string name="flashcard_due_empty">Hôm nay chưa có từ nào đến hạn ôn.</string>
+    <string name="flashcard_due_start">Ôn từ đến hạn</string>
     <string name="flashcard_empty">Chưa có từ trong nhóm này. Hãy lưu thêm từ để bắt đầu.</string>
     <string name="flashcard_add_words">Mở sổ từ vựng</string>
     <string name="flashcard_tap">Chạm thẻ để xem đáp án</string>
