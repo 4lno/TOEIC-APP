@@ -9,6 +9,8 @@
     <string name="collection_selected_count">Đã chọn %1$d từ vựng</string>
     <string name="collection_tab_words">Kho từ</string>
     <string name="collection_tab">Bộ sưu tập</string>
+    <string name="collection_starter_heading">Bộ từ vựng có sẵn</string>
+    <string name="collection_personal_heading">Bộ sưu tập của bạn</string>
     <string name="collection_create">Tạo bộ sưu tập</string>
     <string name="collection_edit">Chỉnh sửa</string>
     <string name="collection_delete">Xóa bộ sưu tập</string>

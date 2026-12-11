@@ -1,0 +1,56 @@
+[
+  {
+    "id": "objects",
+    "name": "Đồ dùng",
+    "category": "Objects",
+    "published": true,
+    "words": [
+      {"id":"bag","english":"bag","phonetic":"/bæɡ/","meaning":"cái túi","exampleSentence":"My bag is under the chair."},
+      {"id":"book","english":"book","phonetic":"/bʊk/","meaning":"quyển sách","exampleSentence":"I read a book before bed."},
+      {"id":"bottle","english":"bottle","phonetic":"/ˈbɑːtəl/","meaning":"cái chai","exampleSentence":"Please fill the bottle with water."},
+      {"id":"chair","english":"chair","phonetic":"/tʃer/","meaning":"cái ghế","exampleSentence":"Please sit on this chair."},
+      {"id":"clock","english":"clock","phonetic":"/klɑːk/","meaning":"đồng hồ để bàn hoặc treo tường","exampleSentence":"The clock on the wall is slow."},
+      {"id":"cup","english":"cup","phonetic":"/kʌp/","meaning":"cái cốc","exampleSentence":"I need a cup for my tea."},
+      {"id":"door","english":"door","phonetic":"/dɔːr/","meaning":"cánh cửa","exampleSentence":"Can you close the door?"},
+      {"id":"key","english":"key","phonetic":"/kiː/","meaning":"chìa khóa","exampleSentence":"I left my key at home."},
+      {"id":"lamp","english":"lamp","phonetic":"/læmp/","meaning":"cái đèn","exampleSentence":"Turn on the lamp, please."},
+      {"id":"table","english":"table","phonetic":"/ˈteɪbəl/","meaning":"cái bàn","exampleSentence":"Put the cup on the table."}
+    ]
+  },
+  {
+    "id": "technology",
+    "name": "Công nghệ",
+    "category": "Technology",
+    "published": true,
+    "words": [
+      {"id":"browser","english":"browser","phonetic":"/ˈbraʊzər/","meaning":"trình duyệt","exampleSentence":"Open the link in your browser."},
+      {"id":"charger","english":"charger","phonetic":"/ˈtʃɑːrdʒər/","meaning":"bộ sạc","exampleSentence":"I forgot my phone charger."},
+      {"id":"file","english":"file","phonetic":"/faɪl/","meaning":"tệp tin","exampleSentence":"Please send me the file."},
+      {"id":"keyboard","english":"keyboard","phonetic":"/ˈkiːbɔːrd/","meaning":"bàn phím","exampleSentence":"This keyboard is quiet."},
+      {"id":"laptop","english":"laptop","phonetic":"/ˈlæptɑːp/","meaning":"máy tính xách tay","exampleSentence":"I use a laptop for work."},
+      {"id":"password","english":"password","phonetic":"/ˈpæswɜːrd/","meaning":"mật khẩu","exampleSentence":"Choose a strong password."},
+      {"id":"screen","english":"screen","phonetic":"/skriːn/","meaning":"màn hình","exampleSentence":"The screen is too bright."},
+      {"id":"software","english":"software","phonetic":"/ˈsɔːftwer/","meaning":"phần mềm","exampleSentence":"This software helps me edit photos."},
+      {"id":"update","english":"update","phonetic":"/ˈʌpdeɪt/","meaning":"bản cập nhật","exampleSentence":"A new update is available."},
+      {"id":"website","english":"website","phonetic":"/ˈwebsaɪt/","meaning":"trang web","exampleSentence":"Visit our website for more information."}
+    ]
+  },
+  {
+    "id": "travel",
+    "name": "Du lịch",
+    "category": "Travel",
+    "published": true,
+    "words": [
+      {"id":"airport","english":"airport","phonetic":"/ˈerpɔːrt/","meaning":"sân bay","exampleSentence":"We arrived at the airport early."},
+      {"id":"boarding-pass","english":"boarding pass","phonetic":"/ˈbɔːrdɪŋ pæs/","meaning":"thẻ lên máy bay","exampleSentence":"Show your boarding pass at the gate."},
+      {"id":"destination","english":"destination","phonetic":"/ˌdestɪˈneɪʃən/","meaning":"điểm đến","exampleSentence":"What is your final destination?"},
+      {"id":"hotel","english":"hotel","phonetic":"/hoʊˈtel/","meaning":"khách sạn","exampleSentence":"The hotel is near the station."},
+      {"id":"luggage","english":"luggage","phonetic":"/ˈlʌɡɪdʒ/","meaning":"hành lý","exampleSentence":"Where can I collect my luggage?"},
+      {"id":"passport","english":"passport","phonetic":"/ˈpæspɔːrt/","meaning":"hộ chiếu","exampleSentence":"Keep your passport in a safe place."},
+      {"id":"reservation","english":"reservation","phonetic":"/ˌrezərˈveɪʃən/","meaning":"đặt chỗ","exampleSentence":"I have a hotel reservation."},
+      {"id":"ticket","english":"ticket","phonetic":"/ˈtɪkɪt/","meaning":"vé","exampleSentence":"Can I buy a ticket here?"},
+      {"id":"train","english":"train","phonetic":"/treɪn/","meaning":"tàu hỏa","exampleSentence":"The train leaves at nine."},
+      {"id":"trip","english":"trip","phonetic":"/trɪp/","meaning":"chuyến đi","exampleSentence":"We are planning a trip to Da Nang."}
+    ]
+  }
+]

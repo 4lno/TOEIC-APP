@@ -64,8 +64,8 @@ fun MainNavigation(
         destination = if (destination == MainDestination.Statistics) statisticsOrigin else MainDestination.Home
     }
 
-    fun openFlashcards(origin: MainDestination, dueOnly: Boolean = false) {
-        flashcardViewModel.prepare()
+    fun openFlashcards(origin: MainDestination, dueOnly: Boolean = false, collectionId: String? = null) {
+        flashcardViewModel.prepare(collectionId)
         flashcardOrigin = origin
         startDueOnOpen = dueOnly
         destination = MainDestination.Flashcards
@@ -107,6 +107,8 @@ fun MainNavigation(
                     }, onDismissAction = onDismissHomeAction)
                     MainDestination.Vocabulary -> VocabularyRoute(vocabularyViewModel, collectionViewModel,
                         onStartFlashcards = { openFlashcards(MainDestination.Vocabulary) },
+                        starterDecks = flashcardViewModel.uiState.starterDecks,
+                        onReviewStarterDeck = { id -> openFlashcards(MainDestination.Vocabulary, collectionId = id) },
                         soundEnabled = profileViewModel.uiState.profile.soundEnabled) {
                         destination = MainDestination.Home
                     }

@@ -20,5 +20,6 @@ data class FlashcardReview(
     val reviewedAt: Long,
     val responseDurationMs: Long,
     val activeDurationMs: Long,
-    val completed: Boolean
+    val completed: Boolean,
+    val starterWord: VocabularyWord? = null
 )

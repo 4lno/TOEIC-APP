@@ -55,7 +55,7 @@ abstract class StudyDao {
     protected abstract suspend fun isSaved(uid: String, id: String): Int
     @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertReview(value: VocabularyReviewEntity): Long
     @Query("SELECT * FROM vocabulary_reviews WHERE userId = :uid AND reviewId = :id")
-    protected abstract suspend fun review(uid: String, id: String): VocabularyReviewEntity?
+    abstract suspend fun review(uid: String, id: String): VocabularyReviewEntity?
     @Query("""SELECT reviewedAt, $REVIEW_STATUS_SQL AS learningStatus FROM vocabulary_reviews
         WHERE userId = :uid AND vocabularyId = :wordId AND $LATEST_SELF_RATING_SQL""")
     abstract suspend fun latestReviewStatus(uid: String, wordId: String): VocabularyReviewStatus?

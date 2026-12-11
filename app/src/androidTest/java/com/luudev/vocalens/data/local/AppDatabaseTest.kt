@@ -148,6 +148,30 @@ class AppDatabaseTest {
         assertEquals(0, LocalLearningStatistics(db.statisticsDao(), db.studyDao()).observe("B").first().totalXp)
     }
 
+    @Test fun starterDeckReviewSavesWordAndProgressOnlyForTheLearner() = runBlocking {
+        val starter = word.copy(id = "starter-book")
+        val repository = LocalFlashcardRepositoryImpl(db)
+        val vocabulary = db.vocabularyDao()
+        repository.start("A", "starter", 1000)
+        val event = FlashcardReview("starter", starter.id, FlashcardRating.GOOD,
+            2000, 1000, 1000, completed = true, starterWord = starter)
+
+        assertTrue(vocabulary.observeWords("A").first().isEmpty())
+        mustFail { repository.review("A", event.copy(reviewedAt = 999)) }
+        assertTrue(vocabulary.observeWords("A").first().isEmpty())
+        repository.review("A", event)
+        repository.review("A", event)
+
+        assertEquals(starter.id, vocabulary.observeWords("A").first().single().vocabularyId)
+        assertEquals(1, db.studyDao().sessionReviewCount("A", "starter"))
+        assertEquals(1, db.statisticsDao().observeLibrary("A").first().mastered)
+        assertNotNull(vocabulary.reviewProgress("A", starter.id)?.nextReviewAt)
+        assertTrue(vocabulary.observeWords("B").first().isEmpty())
+        vocabulary.deleteWord("A", starter.id)
+        repository.review("A", event)
+        assertTrue(vocabulary.observeWords("A").first().isEmpty())
+    }
+
     @Test fun flashcardXpUsesPersistedSessionReviewsRegardlessOfRating() = runBlocking {
         save()
         LocalVocabularyRepositoryImpl(db.vocabularyDao()).saveWord("A", word.copy(id = "phone"))

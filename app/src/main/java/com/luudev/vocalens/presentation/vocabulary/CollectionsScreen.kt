@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luudev.vocalens.R
+import com.luudev.vocalens.domain.model.StarterDeck
 import com.luudev.vocalens.presentation.components.AppGlyph
 import com.luudev.vocalens.presentation.components.AppIcon
 import com.luudev.vocalens.presentation.components.pondBackground
@@ -22,7 +23,8 @@ import com.luudev.vocalens.presentation.theme.KoiColors
 
 @Composable
 fun CollectionsScreen(state: CollectionUiState, onEvent: (CollectionEvent) -> Unit,
-    onBack: () -> Unit, modifier: Modifier = Modifier) {
+    onBack: () -> Unit, modifier: Modifier = Modifier,
+    starterDecks: List<StarterDeck> = emptyList(), onReviewStarterDeck: (String) -> Unit = {}) {
     BackHandler(enabled = state.selectedId != null && !state.busy) { onEvent(CollectionEvent.Back) }
     Column(modifier.fillMaxSize().pondBackground().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -44,7 +46,28 @@ fun CollectionsScreen(state: CollectionUiState, onEvent: (CollectionEvent) -> Un
                 }
             }
             if (state.selectedId == null) {
+                if (starterDecks.isNotEmpty()) item {
+                    Text(stringResource(R.string.collection_starter_heading),
+                        color = KoiColors.Ink, fontWeight = FontWeight.Bold)
+                }
+                items(starterDecks, key = { it.id }) { deck ->
+                    Surface(onClick = { onReviewStarterDeck(deck.id) }, enabled = !state.busy,
+                        color = KoiColors.Surface, shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, KoiColors.Outline)) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(deck.name, color = KoiColors.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.collection_word_count, deck.words.size),
+                                    color = KoiColors.Primary, fontSize = 12.sp)
+                            }
+                            AppIcon(AppGlyph.Chevron, KoiColors.Primary)
+                        }
+                    }
+                }
                 item {
+                    if (starterDecks.isNotEmpty()) Text(stringResource(R.string.collection_personal_heading),
+                        modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                        color = KoiColors.Ink, fontWeight = FontWeight.Bold)
                     Button(onClick = { onEvent(CollectionEvent.Create) }, modifier = Modifier.fillMaxWidth(),
                         enabled = !state.loading && !state.busy) { Text(stringResource(R.string.collection_create)) }
                 }

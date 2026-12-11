@@ -50,19 +50,23 @@ private val Outline = KoiColors.Outline
 @Composable
 fun VocabularyScreen(
     uiState: VocabularyUiState,
+    vocabularyBank: VocabularyBankUiState,
     onBackClick: () -> Unit,
     onQueryChange: (String) -> Unit,
-    onCategorySelected: (VocabularyCategory?) -> Unit,
+    onStarterDeckSelected: (String?) -> Unit,
     onSortSelected: (VocabularySort) -> Unit,
     onSpeakWord: (VocabularyWord) -> Unit,
     onDeleteRequested: (VocabularyWord) -> Unit,
     onDeleteConfirmed: () -> Unit,
     onDeleteDismissed: () -> Unit,
     onStartReview: () -> Unit,
+    onReviewStarterDeck: (String) -> Unit,
     modifier: Modifier = Modifier,
     onLookup: () -> Unit = {},
     onSaveLookupWord: (VocabularyWord) -> Unit = {}
 ) {
+    val savedIds = remember(uiState.savedWords) { uiState.savedWords.mapTo(mutableSetOf()) { it.id } }
+    val selectedDeck = vocabularyBank.selectedDeck
     Column(modifier.fillMaxSize().pondBackground().imePadding()) {
         VocabularyTopBar(uiState.sort, onBackClick, onSortSelected)
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxWidth().weight(1f).align(Alignment.CenterHorizontally),
@@ -140,16 +144,18 @@ fun VocabularyScreen(
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    CategoryChip(stringResource(R.string.vocabulary_all), uiState.category == null) { onCategorySelected(null) }
-                    VocabularyCategory.entries.forEach { category ->
-                        CategoryChip(categoryLabel(category), uiState.category == category) { onCategorySelected(category) }
+                    CategoryChip(stringResource(R.string.vocabulary_all), selectedDeck == null) { onStarterDeckSelected(null) }
+                    vocabularyBank.starterDecks.forEach { deck ->
+                        CategoryChip(deck.name, selectedDeck?.id == deck.id) { onStarterDeckSelected(deck.id) }
                     }
                 }
                 Spacer(Modifier.height(3.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.vocabulary_saved_count, uiState.visibleWords.size),
+                    Text(stringResource(R.string.collection_word_count, vocabularyBank.words.size),
                         color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    FilledTonalButton(onClick = onStartReview, enabled = uiState.visibleWords.isNotEmpty(),
+                    FilledTonalButton(
+                        onClick = { if (selectedDeck == null) onStartReview() else onReviewStarterDeck(selectedDeck.id) },
+                        enabled = vocabularyBank.words.isNotEmpty(),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = KoiColors.SoftWater, contentColor = Blue)) {
                         AppIcon(AppGlyph.Flashcard, Blue, Modifier.size(15.dp))
@@ -158,9 +164,11 @@ fun VocabularyScreen(
                     }
                 }
             }
-            items(uiState.visibleWords, key = { it.id }) { word -> VocabularyWordCard(word,
-                onSpeak = { onSpeakWord(word) }, onDelete = { onDeleteRequested(word) }) }
-            if (uiState.visibleWords.isEmpty()) item {
+            items(vocabularyBank.words, key = { it.id }) { word ->
+                VocabularyWordCard(word, onSpeak = { onSpeakWord(word) },
+                    onDelete = if (word.id in savedIds) { { onDeleteRequested(word) } } else null)
+            }
+            if (vocabularyBank.words.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(top = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AppIcon(AppGlyph.Book, Muted, Modifier.size(36.dp))
                     Spacer(Modifier.height(14.dp))
@@ -225,14 +233,7 @@ private fun CategoryChip(label: String, selected: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun categoryLabel(category: VocabularyCategory) = stringResource(when (category) {
-    VocabularyCategory.Objects -> R.string.vocabulary_objects
-    VocabularyCategory.Technology -> R.string.vocabulary_technology
-    VocabularyCategory.Travel -> R.string.vocabulary_travel
-})
-
-@Composable
-private fun VocabularyWordCard(word: VocabularyWord, onSpeak: () -> Unit, onDelete: () -> Unit) {
+private fun VocabularyWordCard(word: VocabularyWord, onSpeak: () -> Unit, onDelete: (() -> Unit)?) {
     Surface(Modifier.fillMaxWidth(), color = KoiColors.Surface, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Outline)) {
         Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(if (word.id == "headphones") R.drawable.vocabulary_headphones else R.drawable.vocabulary_notebook),
@@ -251,7 +252,7 @@ private fun VocabularyWordCard(word: VocabularyWord, onSpeak: () -> Unit, onDele
                     AppIcon(AppGlyph.Sound, Blue, Modifier.size(17.dp), stringResource(R.string.vocabulary_pronounce, word.english))
                 }
             }
-            IconButton(onClick = onDelete) {
+            if (onDelete != null) IconButton(onClick = onDelete) {
                 AppIcon(AppGlyph.Trash, Muted, Modifier.size(18.dp), stringResource(R.string.vocabulary_delete, word.english))
             }
         }
@@ -265,6 +266,7 @@ private fun VocabularyScreenPreview() {
     val words = listOf(VocabularyWord("headphones", "Headphones", "/ˈhed.fəʊnz/", "Tai nghe", VocabularyCategory.Technology),
         VocabularyWord("notebook", "Notebook", "/ˈnəʊt.bʊk/", "Sổ ghi chép", VocabularyCategory.Objects))
     VocaLensTheme(darkTheme = false, dynamicColor = false) {
-        VocabularyScreen(VocabularyUiState(savedWords = words, visibleWords = words), {}, {}, {}, {}, {}, {}, {}, {}, {})
+        VocabularyScreen(VocabularyUiState(savedWords = words), VocabularyBankUiState(emptyList(), null, words),
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

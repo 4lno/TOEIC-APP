@@ -7,6 +7,7 @@ import com.luudev.vocalens.data.local.entity.StudySessionEntity
 import com.luudev.vocalens.data.local.entity.VocabularyReviewEntity
 import com.luudev.vocalens.data.local.entity.XpSyncEntity
 import com.luudev.vocalens.data.mapper.toDomain
+import com.luudev.vocalens.data.mapper.toEntity
 import com.luudev.vocalens.data.sync.XpSyncScheduler
 import com.luudev.vocalens.domain.model.FlashcardReview
 import com.luudev.vocalens.domain.repository.FlashcardRepository
@@ -41,9 +42,16 @@ class LocalFlashcardRepositoryImpl(
 
     override suspend fun review(userId: String, review: FlashcardReview) {
         database.withTransaction {
+            val reviewId = "${review.sessionId}:${review.wordId}"
+            review.starterWord?.let { word ->
+                require(word.id == review.wordId)
+                if (vocabulary.reviewProgress(userId, word.id) == null && study.review(userId, reviewId) == null) {
+                    vocabulary.saveWord(userId, word.toEntity(review.reviewedAt), review.reviewedAt)
+                }
+            }
             val progress = vocabulary.reviewProgress(userId, review.wordId)
             val recorded = study.recordReview(VocabularyReviewEntity(
-                userId = userId, reviewId = "${review.sessionId}:${review.wordId}",
+                userId = userId, reviewId = reviewId,
                 sessionId = review.sessionId, vocabularyId = review.wordId,
                 reviewMode = "SELF_RATED", rating = review.rating.name,
                 responseDurationMs = review.responseDurationMs, reviewedAt = review.reviewedAt

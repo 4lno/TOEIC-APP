@@ -87,6 +87,10 @@ service cloud.firestore {
             && request.resource.data.addedAt is int && request.resource.data.addedAt >= 0));
       allow delete: if false;
     }
+    match /starterDecks/{id} {
+      allow read: if request.auth != null && resource.data.published == true;
+      allow write: if false;
+    }
     match /lessons/{id} {
       allow read: if request.auth != null && resource.data.published == true;
       allow write: if false;

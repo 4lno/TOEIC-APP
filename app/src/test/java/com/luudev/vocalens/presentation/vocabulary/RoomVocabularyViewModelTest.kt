@@ -13,6 +13,7 @@ import com.luudev.vocalens.domain.repository.DictionaryRepository
 import com.luudev.vocalens.domain.model.DictionaryEntry
 import com.luudev.vocalens.domain.model.DictionaryError
 import com.luudev.vocalens.domain.model.DictionaryException
+import com.luudev.vocalens.domain.model.StarterDeck
 import kotlinx.coroutines.delay
 import com.luudev.vocalens.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -106,7 +107,7 @@ class RoomVocabularyViewModelTest {
         vm.onLookup()
         runCurrent()
         assertEquals("hello", received)
-        assertEquals(2, vm.uiState.visibleWords.size)
+        assertEquals(2, vm.vocabularyBank(emptyList()).words.size)
         assertEquals(word, vm.uiState.lookupResults.single().word)
         vm.onSaveLookupWord(word)
         runCurrent()
@@ -147,36 +148,60 @@ class RoomVocabularyViewModelTest {
         assertNull(vm.uiState.pendingDeletion)
     }
 
-    @Test fun deletionRefreshesFilteredListAndSurvivesViewModelRecreation() = runTest {
+    @Test fun deletingASavedCopyKeepsTheSharedWordAndRefreshesTheLibrary() = runTest {
         val repo = repository()
+        val decks = listOf(StarterDeck("starter-technology", "Technology", listOf(headphones)))
         val vm = viewModel(repo)
         runCurrent()
-        vm.onCategorySelected(VocabularyCategory.Technology)
+        vm.onStarterDeckSelected(decks.single().id)
         vm.onDeleteRequested(headphones)
         vm.onDeleteConfirmed()
         runCurrent()
-        assertTrue(vm.uiState.visibleWords.isEmpty())
-        vm.onCategorySelected(null)
-        assertEquals(listOf(notebook), vm.uiState.visibleWords)
+        assertEquals(listOf(headphones), vm.vocabularyBank(decks).words)
+        vm.onDeleteRequested(headphones)
+        assertNull(vm.uiState.pendingDeletion)
+        vm.onStarterDeckSelected(null)
+        assertEquals(listOf(notebook, headphones), vm.vocabularyBank(decks).words)
         val restored = viewModel(repo)
         runCurrent()
         assertEquals(listOf(notebook), restored.uiState.savedWords)
     }
 
+    @Test fun deckSelectionShowsItsWordsAndAllCombinesSharedAndSavedWords() = runTest {
+        val passport = VocabularyWord("passport", "Passport", "", "Hộ chiếu", VocabularyCategory.Travel)
+        val decks = listOf(
+            StarterDeck("starter-technology", "Technology", listOf(headphones)),
+            StarterDeck("starter-travel", "Travel", listOf(passport))
+        )
+        val vm = viewModel(repository())
+        runCurrent()
+        assertEquals(listOf(headphones, notebook, passport), vm.vocabularyBank(decks).words)
+        vm.onStarterDeckSelected("starter-travel")
+        assertEquals(listOf(passport), vm.vocabularyBank(decks).words)
+        assertEquals(decks.last(), vm.vocabularyBank(decks).selectedDeck)
+        val withoutTravel = vm.vocabularyBank(decks.take(1))
+        assertEquals(listOf(headphones, notebook), withoutTravel.words)
+        assertNull(withoutTravel.selectedDeck)
+        vm.onStarterDeckSelected(null)
+        assertEquals(listOf(headphones, notebook, passport), vm.vocabularyBank(decks).words)
+        assertEquals(listOf(headphones, notebook), vm.uiState.savedWords)
+    }
+
     @Test fun restoresFiltersForSameOwner() = runTest {
         val repo = repository()
         val handle = SavedStateHandle()
+        val decks = listOf(StarterDeck("starter-objects", "Objects", listOf(notebook)))
         val vm = viewModel(repo, handle)
         runCurrent()
         vm.onQueryChange("so ghi")
-        vm.onCategorySelected(VocabularyCategory.Objects)
+        vm.onStarterDeckSelected(decks.single().id)
         vm.onSortSelected(VocabularySort.Alphabetical)
         val restored = viewModel(repo, handle)
         runCurrent()
         assertEquals("so ghi", restored.uiState.query)
-        assertEquals(VocabularyCategory.Objects, restored.uiState.category)
+        assertEquals(decks.single().id, restored.uiState.starterDeckId)
         assertEquals(VocabularySort.Alphabetical, restored.uiState.sort)
-        assertEquals(listOf(notebook), restored.uiState.visibleWords)
+        assertEquals(listOf(notebook), restored.vocabularyBank(decks).words)
     }
 
     @Test fun deletingLastWordLeavesEmptyBank() = runTest {

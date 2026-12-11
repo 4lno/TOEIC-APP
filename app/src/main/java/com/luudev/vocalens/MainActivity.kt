@@ -10,6 +10,8 @@ import com.luudev.vocalens.domain.usecase.SetCollectionWords
 import com.luudev.vocalens.domain.usecase.RemoveCollectionWord
 import android.os.Bundle
 import com.luudev.vocalens.data.repository.LocalFlashcardRepositoryImpl
+import com.luudev.vocalens.data.repository.FirestoreStarterDeckRepository
+import com.luudev.vocalens.domain.usecase.ObserveStarterDecks
 import com.luudev.vocalens.domain.usecase.StartFlashcards
 import com.luudev.vocalens.domain.usecase.RateFlashcard
 import com.luudev.vocalens.domain.usecase.ObserveDueFlashcards
@@ -153,7 +155,8 @@ class MainActivity : ComponentActivity() {
                     StartFlashcards(repository), RateFlashcard(repository), AbandonFlashcards(repository),
                     ObserveDueFlashcards(repository),
                     ObserveCollections(LocalCollectionRepositoryImpl(database.collectionDao())),
-                    ObserveCollectionWords(LocalCollectionRepositoryImpl(database.collectionDao())))
+                    ObserveCollectionWords(LocalCollectionRepositoryImpl(database.collectionDao())),
+                    observeStarterDecks = ObserveStarterDecks(FirestoreStarterDeckRepository(FirebaseServices.firestore(), assets)))
             }
         })[FlashcardViewModel::class.java]
         val practiceViewModel = ViewModelProvider(this, viewModelFactory {

@@ -128,6 +128,7 @@ private fun SetupContent(state: FlashcardUiState, onCollection: (String?) -> Uni
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(stringResource(R.string.flashcard_choose_group))
         val decks = listOf(Triple<String?, String, Int>(null, stringResource(R.string.vocabulary_all), state.availableWords.size)) +
+            state.starterDecks.map { Triple(it.id, it.name, it.words.size) } +
             state.collections.map { Triple(it.id, it.name, it.wordCount) }
         decks.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

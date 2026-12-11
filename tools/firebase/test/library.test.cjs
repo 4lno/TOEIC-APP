@@ -62,6 +62,38 @@ after(async () => {
     await environment.cleanup();
   }
 });
+test('starter decks are shared across signed-in accounts and writable only by admins', async () => {
+  const published = `${uid}-starter`;
+  const draft = `${uid}-draft`;
+  const ref = (db, id) => doc(db, 'starterDecks', id);
+  await environment.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(ref(db, published), { published: true });
+    await setDoc(ref(db, draft), { published: false });
+  });
+  try {
+    const catalog = db => query(collection(db, 'starterDecks'), where('published', '==', true));
+    const own = environment.authenticatedContext(uid).firestore();
+    const other = environment.authenticatedContext('other-user').firestore();
+    const guest = environment.unauthenticatedContext().firestore();
+    for (const db of [own, other]) {
+      const result = await assertSucceeds(getDocs(catalog(db)));
+      assert.ok(result.docs.some(deck => deck.id === published));
+      assert.ok(result.docs.every(deck => deck.id !== draft));
+    }
+    await assertFails(getDocs(catalog(guest)));
+    await assertFails(getDocs(collection(own, 'starterDecks')));
+    await assertFails(getDoc(ref(own, draft)));
+    await assertFails(setDoc(ref(own, published), { published: false }));
+    await assertFails(deleteDoc(ref(other, published)));
+  } finally {
+    await environment.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await deleteDoc(ref(db, published));
+      await deleteDoc(ref(db, draft));
+    });
+  }
+});
 test('library is private to owner; validates words, collections and memberships; keeps deletion tombstones', async () => {
   const own = environment.authenticatedContext(uid).firestore();
   const other = environment.authenticatedContext('other-user').firestore();
