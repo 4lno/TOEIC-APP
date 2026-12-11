@@ -53,6 +53,16 @@ fun KoiPond(modifier: Modifier = Modifier) {
     Canvas(modifier) { drawPond(phase.value, ambient = false) }
 }
 
+@Composable
+internal fun PondLeaf(modifier: Modifier = Modifier) {
+    Canvas(modifier) { lily(center, size.minDimension * .45f) }
+}
+
+@Composable
+internal fun KoiDecoration(modifier: Modifier = Modifier) {
+    Canvas(modifier) { koi(center, size.minDimension * .77f, 38f, KoiColors.Orange) }
+}
+
 /** Compact pond composition with a quiet middle area reserved for the card's labels. */
 @Composable
 internal fun KoiFeatureArtwork(variant: Int, modifier: Modifier = Modifier) {

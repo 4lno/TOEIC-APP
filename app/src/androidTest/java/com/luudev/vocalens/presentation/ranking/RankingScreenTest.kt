@@ -1,9 +1,10 @@
 package com.luudev.vocalens.presentation.ranking
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
@@ -18,7 +19,7 @@ import org.junit.Test
 class RankingScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun floatingTabsSwitchBetweenRankingAndPersonalXpWithoutRequestingSync() {
+    @Test fun personalXpOpensAndReturnsToRankingWithoutRequestingSync() {
         var syncs = 0
         val state = RankingUiState(userId = "me", ranking = RankingSnapshot(
             myTotalXp = 1250, entries = listOf(
@@ -33,11 +34,16 @@ class RankingScreenTest {
                 RankingScreen(state, { syncs++ }, {})
             }
         }
-        compose.onNodeWithTag("ranking_tab_leaderboard").assertIsSelected()
-        compose.onNodeWithTag("ranking_tab_personal").performClick().assertIsSelected()
+        compose.onNodeWithText("Top 50 · Tổng XP đã xác nhận").assertDoesNotExist()
+        compose.onAllNodes(hasText("Bạn") and hasAnySibling(hasText("Trương Lưu")), useUnmergedTree = true)
+            .assertCountEquals(2)
+        compose.onAllNodes(hasText("Bạn") and hasAnySibling(hasText("Minh Anh")), useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onNodeWithText("XP của tôi").performClick()
         compose.onNodeWithText("XP của bạn").assertIsDisplayed()
         compose.onNodeWithText("1250 XP").assertIsDisplayed()
-        compose.onNodeWithTag("ranking_tab_leaderboard").performClick().assertIsSelected()
+        compose.onNodeWithContentDescription("Quay lại").performClick()
+        compose.onNodeWithText("Bảng xếp hạng").assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, syncs) }
     }
 
@@ -50,7 +56,7 @@ class RankingScreenTest {
             }
         }
         compose.onNodeWithText("2 lượt ôn đang chờ đồng bộ XP.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("ranking_tab_personal").performClick()
+        compose.onNodeWithText("XP của tôi").performClick()
         compose.onNodeWithText("50 XP").assertIsDisplayed()
         compose.onNodeWithText("Bạn đang ở hạng #1 · Top 50").assertIsDisplayed()
     }

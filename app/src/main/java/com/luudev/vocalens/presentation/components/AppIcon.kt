@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.unit.dp
 
-internal enum class AppGlyph { Home, Book, Camera, Practice, Person, Bell, Flame, Check, Clock, Chevron, Headphones, Mic, Flashcard, Back, Search, Sort, Sound, Trash, Close, Play, Expand, Download, Sparkles, Edit, Target, Chart, Settings, Logout }
+internal enum class AppGlyph { Home, Book, Camera, Practice, Person, Bell, Flame, Check, Clock, Chevron, Headphones, Mic, Flashcard, Back, Search, Sort, Sound, Trash, Close, Play, Expand, Download, Sync, Sparkles, Edit, Target, Chart, Settings, Logout }
 
 @Composable
 internal fun AppIcon(glyph: AppGlyph, color: Color, modifier: Modifier = Modifier.size(22.dp), description: String? = null) {
@@ -67,6 +67,12 @@ internal fun AppIcon(glyph: AppGlyph, color: Color, modifier: Modifier = Modifie
                         moveTo(12f, 2f); lineTo(12f, 16f)
                         moveTo(6f, 10f); lineTo(12f, 16f); lineTo(18f, 10f)
                         moveTo(4f, 21f); lineTo(20f, 21f)
+                    }
+                    AppGlyph.Sync -> {
+                        moveTo(4f, 10f); curveTo(5f, 3f, 14f, 2f, 19f, 8f)
+                        moveTo(19f, 3f); lineTo(19f, 8f); lineTo(14f, 8f)
+                        moveTo(20f, 14f); curveTo(19f, 21f, 10f, 22f, 5f, 16f)
+                        moveTo(5f, 21f); lineTo(5f, 16f); lineTo(10f, 16f)
                     }
                     AppGlyph.Back -> { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) }
                     AppGlyph.Search -> {
