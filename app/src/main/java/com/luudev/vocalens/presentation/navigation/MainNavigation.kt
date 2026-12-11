@@ -28,6 +28,7 @@ import com.luudev.vocalens.presentation.vocabulary.VocabularyViewModel
 import com.luudev.vocalens.presentation.practice.PracticeScreen
 import com.luudev.vocalens.presentation.practice.PracticePlayerRoute
 import com.luudev.vocalens.presentation.practice.PracticeViewModel
+import com.luudev.vocalens.presentation.profile.ProfileDialog
 import com.luudev.vocalens.presentation.profile.ProfileScreen
 import com.luudev.vocalens.presentation.profile.ProfileViewModel
 import com.luudev.vocalens.presentation.ranking.RankingViewModel
@@ -79,6 +80,10 @@ fun MainNavigation(
                         when (action) {
                             HomeAction.Camera -> destination = MainDestination.Camera
                             HomeAction.Profile -> destination = MainDestination.Profile
+                            HomeAction.Statistics -> {
+                                profileViewModel.onOpenDialog(ProfileDialog.Statistics)
+                                destination = MainDestination.Profile
+                            }
                             HomeAction.Ranking -> destination = MainDestination.Ranking
                             HomeAction.Vocabulary -> destination = MainDestination.Vocabulary
                             HomeAction.Flashcards -> {

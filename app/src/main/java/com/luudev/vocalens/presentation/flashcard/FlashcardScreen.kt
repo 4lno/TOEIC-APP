@@ -2,6 +2,7 @@ package com.luudev.vocalens.presentation.flashcard
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -301,7 +303,11 @@ private fun ResultContent(state: FlashcardUiState) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(72.dp).background(KoiColors.SoftWater, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                AppIcon(AppGlyph.Check, KoiColors.Primary, Modifier.size(36.dp))
+                Image(
+                    painter = painterResource(R.drawable.mascot_cheer),
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize().padding(2.dp)
+                )
             }
             Text(stringResource(R.string.flashcard_completed), fontSize = 25.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(stringResource(if (state.remembered == state.cards.size) R.string.flashcard_all_remembered else R.string.flashcard_encouragement),

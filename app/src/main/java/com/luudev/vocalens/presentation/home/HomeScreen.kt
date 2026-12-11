@@ -4,6 +4,7 @@ import com.luudev.vocalens.presentation.components.pondBackground
 import com.luudev.vocalens.presentation.theme.KoiColors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -25,11 +28,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luudev.vocalens.presentation.components.AppGlyph
@@ -69,16 +75,28 @@ fun HomeScreen(uiState: HomeUiState, onAction: (HomeAction) -> Unit,
                 }
             }
             item {
-                SectionTitle(stringResource(R.string.home_today), stringResource(R.string.home_view_progress)) {
-                    onAction(HomeAction.Progress)
-                }
+                SectionTitle(stringResource(R.string.home_today))
                 Spacer(Modifier.height(10.dp))
                 DailyGoalCard(dashboard)
             }
             item {
-                SectionTitle(stringResource(R.string.home_study_prompt))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.mascot_cheer),
+                        contentDescription = null,
+                        modifier = Modifier.size(width = 64.dp, height = 72.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.home_study_prompt),
+                        modifier = Modifier.weight(1f, fill = false).speechBubble(),
+                        color = Ink,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
-                LearningGrid(dashboard.pendingWords, onAction)
+                LearningGrid(onAction)
             }
             if (dashboard.continuedLessonTitle != null) item {
                 SectionTitle(stringResource(R.string.home_continue), stringResource(R.string.home_view_all)) {
@@ -99,20 +117,53 @@ fun HomeScreen(uiState: HomeUiState, onAction: (HomeAction) -> Unit,
 
 @Composable
 private fun PondBanner() {
-    Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(24.dp))) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 150.dp).clip(RoundedCornerShape(24.dp))) {
         KoiPond(Modifier.matchParentSize())
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(
-            KoiColors.DeepWater.copy(alpha = 0.98f),
-            KoiColors.DeepWater.copy(alpha = 0.85f), Color.Transparent))))
-        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.65f).padding(18.dp)) {
-            Text(stringResource(R.string.home_pond_title), color = KoiColors.Surface,
-                fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.home_pond_caption), color = KoiColors.SoftWater,
-                fontSize = 11.sp, lineHeight = 17.sp)
+            KoiColors.DeepWater.copy(alpha = 0.75f),
+            KoiColors.DeepWater.copy(alpha = 0.35f), Color.Transparent))))
+        Row(
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth()
+                .padding(start = 8.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(R.drawable.mascot_wave),
+                contentDescription = null,
+                modifier = Modifier.size(width = 102.dp, height = 122.dp)
+            )
+            Text(
+                text = stringResource(R.string.home_pond_title),
+                modifier = Modifier.weight(1f).speechBubble(),
+                color = KoiColors.Ink,
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
+
+private fun Modifier.speechBubble() = drawBehind {
+    val bubbleEnd = size.width - 12.dp.toPx()
+    val tailCenter = size.height / 2f
+    val tailHalfHeight = 7.dp.toPx()
+    val tailBase = bubbleEnd - 1.dp.toPx()
+    scale(if (layoutDirection == LayoutDirection.Ltr) -1f else 1f, 1f) {
+        drawRoundRect(
+            color = KoiColors.Surface,
+            size = Size(bubbleEnd, size.height),
+            cornerRadius = CornerRadius(18.dp.toPx())
+        )
+        val tail = Path().apply {
+            moveTo(tailBase, tailCenter - tailHalfHeight)
+            lineTo(size.width, tailCenter)
+            lineTo(tailBase, tailCenter + tailHalfHeight)
+            close()
+        }
+        drawPath(tail, KoiColors.Surface)
+    }
+}.padding(start = 26.dp, top = 12.dp, end = 14.dp, bottom = 12.dp)
 
 @Composable
 private fun HomeHeader(dashboard: Dashboard, onAction: (HomeAction) -> Unit) {
@@ -121,7 +172,7 @@ private fun HomeHeader(dashboard: Dashboard, onAction: (HomeAction) -> Unit) {
             Text(stringResource(R.string.home_greeting), color = Muted, fontSize = 9.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
             Spacer(Modifier.height(5.dp))
-            Text(stringResource(R.string.home_name, dashboard.learnerName), color = Ink,
+            Text(dashboard.learnerName, color = Ink,
                 fontSize = 24.sp, letterSpacing = (-0.6).sp)
         }
         Surface(onClick = { onAction(HomeAction.Notifications) }, shape = RoundedCornerShape(14.dp),
@@ -148,9 +199,12 @@ private fun StreakCard(days: Int) {
         .pondBackground(prominent = true)
         .padding(15.dp).semantics { contentDescription = description }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center) {
-                AppIcon(AppGlyph.Flame, KoiColors.Orange, Modifier.size(27.dp))
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))) {
+                Image(
+                    painter = painterResource(R.drawable.streak_koi_icon),
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize().scale(1.65f)
+                )
             }
             Spacer(Modifier.width(10.dp))
             Column {
@@ -253,32 +307,32 @@ private fun DailyGoalCard(dashboard: Dashboard) {
 }
 
 @Composable
-private fun LearningGrid(pendingWords: Int, onAction: (HomeAction) -> Unit) {
+private fun LearningGrid(onAction: (HomeAction) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LearningCard(stringResource(R.string.home_flashcards), stringResource(R.string.home_pending, pendingWords),
+            LearningCard(stringResource(R.string.home_flashcards),
                 AppGlyph.Flashcard, 0, Modifier.weight(1f)) { onAction(HomeAction.Flashcards) }
-            LearningCard(stringResource(R.string.home_camera), stringResource(R.string.home_camera_caption),
+            LearningCard(stringResource(R.string.home_camera),
                 AppGlyph.Camera, 1, Modifier.weight(1f)) { onAction(HomeAction.Camera) }
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LearningCard(stringResource(R.string.home_listening), stringResource(R.string.home_listening_caption),
+            LearningCard(stringResource(R.string.home_listening),
                 AppGlyph.Headphones, 2, Modifier.weight(1f)) { onAction(HomeAction.Listening) }
-            LearningCard(stringResource(R.string.home_pronunciation), stringResource(R.string.home_pronunciation_caption),
-                AppGlyph.Mic, 3, Modifier.weight(1f)) { onAction(HomeAction.Pronunciation) }
+            LearningCard(stringResource(R.string.home_view_statistics),
+                AppGlyph.Chart, 3, Modifier.weight(1f)) { onAction(HomeAction.Statistics) }
         }
     }
 }
 
 @Composable
-private fun LearningCard(title: String, subtitle: String, glyph: AppGlyph, artwork: Int,
+private fun LearningCard(title: String, glyph: AppGlyph, artwork: Int,
     modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = modifier.fillMaxHeight(),
         shape = RoundedCornerShape(24.dp), color = KoiColors.DeepWater,
         border = BorderStroke(1.dp, KoiColors.Surface.copy(alpha = .85f))) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 158.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 124.dp)) {
             KoiFeatureArtwork(artwork, Modifier.matchParentSize())
-            Column(Modifier.fillMaxWidth().padding(16.dp).padding(bottom = 14.dp)) {
+            Column(Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(16.dp)) {
                 Surface(shape = RoundedCornerShape(16.dp), color = Color.Transparent,
                     border = BorderStroke(1.dp, Color(0xFF9BE8D7).copy(alpha = .70f))) {
                     Box(Modifier.size(44.dp).background(Brush.linearGradient(listOf(
@@ -290,13 +344,6 @@ private fun LearningCard(title: String, subtitle: String, glyph: AppGlyph, artwo
                 Spacer(Modifier.height(12.dp))
                 Text(title, color = KoiColors.Surface, fontSize = 17.sp, lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(subtitle, color = Color(0xFFC7E6DF), fontSize = 11.sp, lineHeight = 16.sp,
-                        modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(4.dp))
-                    AppIcon(AppGlyph.Chevron, KoiColors.Surface, Modifier.size(17.dp))
-                }
             }
         }
     }
@@ -394,11 +441,10 @@ private fun HomeActionDialog(action: HomeAction, dashboard: Dashboard, onDismiss
     val title = stringResource(when (action) {
         HomeAction.Notifications -> R.string.home_notifications
         HomeAction.Profile -> R.string.home_nav_profile
-        HomeAction.Progress -> R.string.home_view_progress
         HomeAction.Flashcards -> R.string.home_flashcards
         HomeAction.Camera -> R.string.home_camera
         HomeAction.Listening -> R.string.home_listening
-        HomeAction.Pronunciation -> R.string.home_pronunciation
+        HomeAction.Statistics -> R.string.profile_stats
         HomeAction.Courses -> R.string.home_continue
         HomeAction.Vocabulary -> R.string.home_nav_vocabulary
         HomeAction.Practice -> R.string.home_nav_practice
@@ -407,8 +453,6 @@ private fun HomeActionDialog(action: HomeAction, dashboard: Dashboard, onDismiss
     val body = when (action) {
         HomeAction.Notifications -> stringResource(R.string.home_no_notifications)
         HomeAction.Profile -> stringResource(R.string.home_profile_body, dashboard.learnerName)
-        HomeAction.Progress -> stringResource(R.string.home_progress_body, dashboard.completedWords,
-            dashboard.targetWords, dashboard.studyMinutes, dashboard.remainingWords)
         else -> stringResource(R.string.home_feature_pending, title)
     }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(title, color = Ink) },
