@@ -1,6 +1,7 @@
 package com.luudev.vocalens.presentation.welcome
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,8 +55,17 @@ fun WelcomeScreen(
             ) {
                 BrandHeader(showAiBadge = false)
                 Spacer(Modifier.height((26 * unit).dp))
-                WelcomePond(Modifier.width((363 * unit).dp).aspectRatio(1.15f)
-                    .clip(RoundedCornerShape((52 * unit).dp)))
+                Box(Modifier.width((363 * unit).dp).aspectRatio(1.15f)
+                    .clip(RoundedCornerShape((52 * unit).dp))) {
+                    WelcomePond(Modifier.matchParentSize())
+                    Image(
+                        painter = painterResource(R.drawable.mascot_wave),
+                        contentDescription = null,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                            .padding(end = (14 * unit).dp, bottom = (16 * unit).dp)
+                            .size(width = (124 * unit).dp, height = (144 * unit).dp)
+                    )
+                }
                 Spacer(Modifier.height((38 * unit).dp))
                 Text(stringResource(R.string.welcome_title), color = WelcomeInk,
                     fontSize = (36 * unit).sp, lineHeight = (42 * unit).sp,

@@ -3,6 +3,7 @@ package com.luudev.vocalens.presentation.profile
 import com.luudev.vocalens.presentation.components.pondBackground
 import com.luudev.vocalens.presentation.theme.KoiColors
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,9 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -136,10 +137,11 @@ private fun ProfileHero(profile: UserProfile, onOpenDialog: (ProfileDialog) -> U
             .padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(KoiColors.Primary, KoiColors.Water)),
-                    RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.Sparkles, Color.White, Modifier.size(23.dp))
-                }
+                Image(
+                    painter = painterResource(R.drawable.vocablens_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).scale(1.22f)
+                )
                 Spacer(Modifier.width(9.dp))
                 Text(stringResource(R.string.welcome_brand), color = Color.White, fontSize = 18.sp,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
