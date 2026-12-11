@@ -211,6 +211,29 @@ class AppDatabaseTest {
         assertEquals(0f, repo.observeLessons("B").first().single().progress, 0f)
     }
 
+    @Test fun unpublishedLessonsKeepPlaybackProgressForRepublishing() = runBlocking {
+        val dao = db.lessonDao()
+        val repository = LocalPracticeRepositoryImpl(dao)
+        val lesson = LessonEntity("podcast", "Actual podcast", mediaType = "PODCAST", mediaUrl = "https://example.com/audio.m4a",
+            durationSeconds = 100, difficulty = "EASY", publishedAt = 1, updatedAt = 1)
+        dao.insertStarterLessons(listOf(lesson))
+        repository.savePlayback("A", lesson.lessonId, 32_400, finished = false, at = 2)
+        assertEquals(32_000L, repository.getPlayback("A", lesson.lessonId)?.resumePositionMs)
+        assertEquals(0L, repository.getPlayback("B", lesson.lessonId)?.resumePositionMs)
+
+        dao.replaceCatalog(emptyList())
+        dao.insertStarterLessons(listOf(lesson))
+        assertTrue(repository.observeLessons("A").first().isEmpty())
+        assertNull(repository.getPlayback("A", lesson.lessonId))
+
+        dao.replaceCatalog(listOf(lesson.copy(title = "Updated podcast")))
+        assertEquals(32_000L, repository.getPlayback("A", lesson.lessonId)?.resumePositionMs)
+        assertEquals("Updated podcast", repository.observeLessons("A").first().single().title)
+        repository.savePlayback("A", lesson.lessonId, 99_900, finished = true, at = 3)
+        assertEquals(0L, repository.getPlayback("A", lesson.lessonId)?.resumePositionMs)
+        assertEquals(1f, repository.observeLessons("A").first().single().progress, 0f)
+    }
+
     @Test fun profileAndDashboardStartAtZeroAndReflectOnlyOwnersActualData() = runBlocking {
         val stats = LocalLearningStatistics(db.statisticsDao(), db.studyDao())
         val profiles = LocalProfileRepositoryImpl(db.userDao(), stats)

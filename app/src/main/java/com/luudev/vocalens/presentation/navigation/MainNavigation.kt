@@ -11,6 +11,7 @@ import com.luudev.vocalens.presentation.camera.CameraWordDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +26,7 @@ import com.luudev.vocalens.presentation.vocabulary.CollectionViewModel
 import com.luudev.vocalens.presentation.vocabulary.VocabularyRoute
 import com.luudev.vocalens.presentation.vocabulary.VocabularyViewModel
 import com.luudev.vocalens.presentation.practice.PracticeScreen
+import com.luudev.vocalens.presentation.practice.PracticePlayerRoute
 import com.luudev.vocalens.presentation.practice.PracticeViewModel
 import com.luudev.vocalens.presentation.profile.ProfileScreen
 import com.luudev.vocalens.presentation.profile.ProfileViewModel
@@ -61,7 +63,8 @@ fun MainNavigation(
         containerColor = if (destination == MainDestination.Profile) KoiColors.DeepWater else KoiColors.Mint,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            if (destination != MainDestination.Flashcards) {
+            if (destination != MainDestination.Flashcards &&
+                (destination != MainDestination.Practice || practiceViewModel.uiState.selectedLesson == null)) {
                 BottomNavigationBar(destination.tab, onTabSelected = { tab ->
                     destination = MainDestination.fromTab(tab)
                 })
@@ -83,7 +86,7 @@ fun MainNavigation(
                                 flashcardOrigin = MainDestination.Home
                                 destination = MainDestination.Flashcards
                             }
-                            HomeAction.Practice, HomeAction.Listening -> destination = MainDestination.Practice
+                            HomeAction.Practice, HomeAction.Listening, HomeAction.Courses -> destination = MainDestination.Practice
                             else -> onHomeAction(action)
                         }
                     }, onDismissAction = onDismissHomeAction)
@@ -100,19 +103,25 @@ fun MainNavigation(
                         soundEnabled = profileViewModel.uiState.profile.soundEnabled,
                         onBack = { destination = flashcardOrigin },
                         onOpenVocabulary = { destination = MainDestination.Vocabulary })
-                    MainDestination.Practice -> PracticeScreen(
-                        uiState = practiceViewModel.uiState,
-                        onBackClick = { destination = MainDestination.Home },
-                        onMediaTypeSelected = practiceViewModel::onMediaTypeSelected,
-                        onQueryChange = practiceViewModel::onQueryChange,
-                        onFilterSelected = practiceViewModel::onFilterSelected,
-                        onDurationSelected = practiceViewModel::onDurationSelected,
-                        onToggleSort = practiceViewModel::onToggleSort,
-                        onLessonClick = practiceViewModel::onLessonClick,
-                        onDismissLesson = practiceViewModel::onDismissLesson,
-                        onDownloadsClick = practiceViewModel::onDownloadsClick,
-                        onDismissDownloads = practiceViewModel::onDismissDownloads
-                    )
+                    MainDestination.Practice -> {
+                        LaunchedEffect(practiceViewModel) { practiceViewModel.refreshCatalog() }
+                        val lesson = practiceViewModel.uiState.selectedLesson
+                        if (lesson != null) {
+                            PracticePlayerRoute(lesson, onBack = practiceViewModel::onDismissLesson)
+                        } else {
+                            PracticeScreen(
+                                uiState = practiceViewModel.uiState,
+                                onBackClick = { destination = MainDestination.Home },
+                                onMediaTypeSelected = practiceViewModel::onMediaTypeSelected,
+                                onQueryChange = practiceViewModel::onQueryChange,
+                                onFilterSelected = practiceViewModel::onFilterSelected,
+                                onDurationSelected = practiceViewModel::onDurationSelected,
+                                onToggleSort = practiceViewModel::onToggleSort,
+                                onLessonClick = practiceViewModel::onLessonClick,
+                                onRefresh = practiceViewModel::refreshCatalog
+                            )
+                        }
+                    }
                     MainDestination.Ranking -> RankingRoute(rankingViewModel, onBack = { destination = MainDestination.Home })
                     MainDestination.Profile -> ProfileScreen(
                         uiState = profileViewModel.uiState,

@@ -49,6 +49,8 @@ import com.luudev.vocalens.domain.usecase.GetSavedVocabulary
 import com.luudev.vocalens.domain.usecase.DeleteVocabularyWord
 import com.luudev.vocalens.presentation.vocabulary.VocabularyViewModel
 import com.luudev.vocalens.data.repository.LocalPracticeRepositoryImpl
+import com.luudev.vocalens.data.repository.FirestorePracticeCatalogRepository
+import com.luudev.vocalens.domain.usecase.RefreshPracticeCatalog
 import com.luudev.vocalens.domain.usecase.GetPracticeLessons
 import com.luudev.vocalens.presentation.practice.PracticeViewModel
 import androidx.compose.runtime.LaunchedEffect
@@ -152,7 +154,12 @@ class MainActivity : ComponentActivity() {
             }
         })[FlashcardViewModel::class.java]
         val practiceViewModel = ViewModelProvider(this, viewModelFactory {
-            initializer { PracticeViewModel(createSavedStateHandle(), GetPracticeLessons(LocalPracticeRepositoryImpl(database.lessonDao()))) }
+            initializer {
+                val lessons = database.lessonDao()
+                PracticeViewModel(createSavedStateHandle(), GetPracticeLessons(LocalPracticeRepositoryImpl(lessons)),
+                    refreshPracticeCatalog = RefreshPracticeCatalog(
+                        FirestorePracticeCatalogRepository(lessons, FirebaseServices.firestore(), assets)))
+            }
         })[PracticeViewModel::class.java]
         val profileViewModel = ViewModelProvider(this, viewModelFactory {
             initializer {

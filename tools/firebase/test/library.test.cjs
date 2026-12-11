@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, deleteDoc, serverTimestamp, collection, getDocs, writeBatch } = require('firebase/firestore');
+const { doc, setDoc, getDoc, deleteDoc, serverTimestamp, collection, getDocs, query, where, writeBatch } = require('firebase/firestore');
 let environment;
 const uid = `library-${Date.now()}`;
 const scheduleUid = `${uid}-schedule`;
@@ -14,6 +14,35 @@ before(async () => {
   environment = await initializeTestEnvironment({ projectId: 'demo-vocablens', firestore: {
     host: '127.0.0.1', port: 8080, rules: fs.readFileSync(path.join(__dirname, '../../../firestore.rules'), 'utf8')
   }});
+});
+
+test('signed-in clients can query published practice lessons but cannot read drafts or edit the catalog', async () => {
+  const publishedId = `${uid}-published`;
+  const draftId = `${uid}-draft`;
+  await environment.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'lessons', publishedId), { published: true });
+    await setDoc(doc(db, 'lessons', draftId), { published: false });
+  });
+  try {
+    const signedIn = environment.authenticatedContext(uid).firestore();
+    const guest = environment.unauthenticatedContext().firestore();
+    const catalog = db => query(collection(db, 'lessons'), where('published', '==', true));
+    const result = await assertSucceeds(getDocs(catalog(signedIn)));
+    assert.ok(result.docs.some(lesson => lesson.id === publishedId));
+    assert.ok(result.docs.every(lesson => lesson.id !== draftId));
+    await assertFails(getDocs(catalog(guest)));
+    await assertFails(getDocs(collection(signedIn, 'lessons')));
+    await assertFails(getDoc(doc(signedIn, 'lessons', draftId)));
+    await assertFails(setDoc(doc(signedIn, 'lessons', publishedId), { published: false }));
+    await assertFails(deleteDoc(doc(signedIn, 'lessons', publishedId)));
+  } finally {
+    await environment.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await deleteDoc(doc(db, 'lessons', publishedId));
+      await deleteDoc(doc(db, 'lessons', draftId));
+    });
+  }
 });
 after(async () => {
   if (environment) {

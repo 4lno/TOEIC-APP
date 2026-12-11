@@ -16,9 +16,11 @@ import org.junit.Test
 class PracticeViewModelTest {
     @get:Rule val mainDispatcher = MainDispatcherRule()
     private class FakeRepository : PracticeRepository {
+        override suspend fun getPlayback(userId: String, lessonId: String): LessonPlayback? = null
+        override suspend fun savePlayback(userId: String, lessonId: String, positionMs: Long, finished: Boolean, at: Long) = Unit
         override fun observeLessons(userId: String) = flowOf(listOf(
             PracticeLesson("small-talk", "Small Talk", "Daily", PracticeMediaType.Video, LessonDifficulty.Easy, 600, 0f, 98, 4, "", isFeatured = true),
-            PracticeLesson("cafe", "Cafe", "Daily", PracticeMediaType.Video, LessonDifficulty.Easy, 500, 0f, 90, 3, ""),
+            PracticeLesson("cafe", "Cafe", "Daily", PracticeMediaType.Video, LessonDifficulty.Easy, 500, 0f, 90, 3, "", isFeatured = true),
             PracticeLesson("workday", "Work", "Work", PracticeMediaType.Video, LessonDifficulty.Intermediate, 700, 0f, 85, 2, ""),
             PracticeLesson("toeic-conversations", "TOEIC", "TOEIC", PracticeMediaType.Video, LessonDifficulty.Hard, 900, 0f, 99, 1, "", isToeic = true),
             PracticeLesson("daily-podcast", "Daily", "Daily", PracticeMediaType.Podcast, LessonDifficulty.Easy, 480, 0f, 90, 4, "", isFeatured = true),
@@ -33,7 +35,7 @@ class PracticeViewModelTest {
         val state = viewModel().uiState
         assertEquals("small-talk", state.featuredLesson?.id)
         assertEquals(listOf("cafe", "workday", "toeic-conversations"), state.lessons.map { it.id })
-        assertTrue(state.lessons.all { !it.isFeatured && it.mediaType == PracticeMediaType.Video })
+        assertTrue(state.lessons.all { it.id != state.featuredLesson?.id && it.mediaType == PracticeMediaType.Video })
     }
 
     @Test
@@ -68,17 +70,13 @@ class PracticeViewModelTest {
     }
 
     @Test
-    fun detailsAndDownloadsCanBeDismissedWithoutChangingProgress() = runTest {
+    fun playerCanBeDismissedWithoutChangingProgress() = runTest {
         val vm = viewModel()
         val original = vm.uiState.lessons
         vm.onLessonClick(original.first())
         assertEquals(original.first(), vm.uiState.selectedLesson)
         vm.onDismissLesson()
-        vm.onDownloadsClick()
-        assertTrue(vm.uiState.showDownloads)
-        vm.onDismissDownloads()
         assertNull(vm.uiState.selectedLesson)
-        assertFalse(vm.uiState.showDownloads)
         assertEquals(original, vm.uiState.lessons)
     }
 }

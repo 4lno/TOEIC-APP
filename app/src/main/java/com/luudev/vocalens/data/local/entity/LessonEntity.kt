@@ -15,5 +15,6 @@ data class LessonEntity(
     val isToeic: Boolean = false,
     val isFeatured: Boolean = false,
     val publishedAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    @ColumnInfo(defaultValue = "1") val published: Boolean = true
 )

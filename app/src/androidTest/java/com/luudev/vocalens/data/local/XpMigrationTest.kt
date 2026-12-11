@@ -36,7 +36,8 @@ class XpMigrationTest {
             }
             val migrated = Room.databaseBuilder(context, VocabLensDatabase::class.java, name)
                 .addMigrations(VocabLensDatabase.MIGRATION_1_2, VocabLensDatabase.MIGRATION_2_3,
-                    VocabLensDatabase.MIGRATION_3_4, VocabLensDatabase.MIGRATION_4_5).build()
+                    VocabLensDatabase.MIGRATION_3_4, VocabLensDatabase.MIGRATION_4_5,
+                    VocabLensDatabase.MIGRATION_5_6).build()
             try {
                 assertEquals(50, migrated.studyDao().session("A", "legacy")!!.earnedXp)
                 assertEquals(0, migrated.xpSyncDao().pending("A").size)
@@ -66,7 +67,7 @@ class XpMigrationTest {
                     VALUES ('A', 'fish', 'LEARNING', 1, 2000, 3000, 1, 0, 2000, 7)""")
             }
             val db = Room.databaseBuilder(context, VocabLensDatabase::class.java, name)
-                .addMigrations(VocabLensDatabase.MIGRATION_4_5).build()
+                .addMigrations(VocabLensDatabase.MIGRATION_4_5, VocabLensDatabase.MIGRATION_5_6).build()
             try {
                 val progress = checkNotNull(db.vocabularyDao().reviewProgress("A", "fish"))
                 assertEquals(FlashcardSchedule(7, 3000, 2000), progress.schedule)

@@ -1,0 +1,28 @@
+[
+  {
+    "id": "the-12-english-tenses",
+    "title": "The 12 English Tenses Explained",
+    "category": "English Grammar",
+    "mediaType": "VIDEO",
+    "mediaUrl": "https://res.cloudinary.com/dzcfg3kbk/video/upload/v1796965520/Gi%E1%BA%A3i_M%C3%A3_12_Th%C3%AC_Ti%E1%BA%BFng_Anh_f5rule.mp4",
+    "durationSeconds": 416,
+    "difficulty": "INTERMEDIATE",
+    "artworkKey": "student",
+    "featured": true,
+    "published": true,
+    "publishedAt": 1796965520000
+  },
+  {
+    "id": "technical-jargon-for-developers",
+    "title": "Technical Jargon or Diplomacy for Developers",
+    "category": "English for Software Engineers",
+    "mediaType": "PODCAST",
+    "mediaUrl": "https://res.cloudinary.com/dzcfg3kbk/video/upload/v1796966298/Technical_Jargon_or_Diplomacy_for_Developers_f6teja.m4a",
+    "durationSeconds": 454,
+    "difficulty": "INTERMEDIATE",
+    "artworkKey": "workspace",
+    "featured": true,
+    "published": true,
+    "publishedAt": 1796966298000
+  }
+]

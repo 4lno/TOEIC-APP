@@ -12,7 +12,7 @@ import com.luudev.vocalens.data.local.entity.*
 @Database(entities = [UserEntity::class, UserSettingsEntity::class, VocabularyEntity::class,
     UserVocabularyEntity::class, CollectionEntity::class, CollectionItemEntity::class,
     LessonEntity::class, UserLessonProgressEntity::class, StudySessionEntity::class,
-    VocabularyReviewEntity::class, XpSyncEntity::class, LibrarySyncEntity::class, LibrarySyncCursor::class], version = 5, exportSchema = true)
+    VocabularyReviewEntity::class, XpSyncEntity::class, LibrarySyncEntity::class, LibrarySyncCursor::class], version = 6, exportSchema = true)
 abstract class VocabLensDatabase : RoomDatabase() {
     abstract fun vocabularyDao(): VocabularyDao
     abstract fun userDao(): UserDao
@@ -24,6 +24,11 @@ abstract class VocabLensDatabase : RoomDatabase() {
     abstract fun librarySyncDao(): LibrarySyncDao
 
     companion object {
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lessons ADD COLUMN published INTEGER NOT NULL DEFAULT 1")
+            }
+        }
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE user_vocabulary ADD COLUMN scheduleReviewedAt INTEGER")
@@ -53,7 +58,7 @@ abstract class VocabLensDatabase : RoomDatabase() {
         fun getInstance(context: Context): VocabLensDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, VocabLensDatabase::class.java, "vocab_lens_app.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(LibrarySyncSchema).build().also { instance = it }
         }
     }

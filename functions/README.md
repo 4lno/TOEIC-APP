@@ -132,3 +132,13 @@ Sau khi kiểm thử ổn, để dùng production cần cập nhật app và dep
 cd D:\LTDD\tools\firebase
 npx.cmd firebase deploy --only firestore:rules --project vocalens-3c76f
 ```
+
+## Danh mục video và podcast
+
+Admin tải MP4 hoặc M4A lên Cloudinary, sau đó quản lý thông tin bài trong Cloud Firestore. Để mở danh mục trên production, tạo hai document trong collection `lessons` theo dữ liệu trong [`practice-lessons.json`](../app/src/main/assets/practice-lessons.json), rồi triển khai Firestore Rules bằng lệnh ở trên. Dùng trường `id` trong mỗi mục mẫu làm ID document.
+
+Thêm bài bằng URL HTTPS phát trực tiếp trong `mediaUrl`. `title` và `category` lưu bằng tiếng Anh. Đặt `mediaType` là `VIDEO` hoặc `PODCAST`, `durationSeconds` là số nguyên dương, và `published` là boolean. `publishedAt` là timestamp dạng số mili giây dùng để sắp xếp. Giữ nguyên ID khi chỉnh tên hoặc cập nhật URL để người học có thể tiếp tục từ vị trí đã lưu.
+
+Đặt `published` thành `false` để ẩn bài sau khi app tải lại danh mục. App dùng bản mẫu hoặc danh mục đã lưu trong Room khi Firestore chưa truy cập được. Tiến độ phát được lưu trong Room theo tài khoản và bài học. Cloudinary phục vụ file media nên luồng này dùng Cloud Firestore cho danh mục và Firebase Auth cho quyền đọc.
+
+Để chạy `PracticePlaybackSmokeTest`, thêm hai document mẫu vào Firestore Emulator của project `demo-vocablens`, rồi chạy kiểm thử Android với `-PfirebaseEmulatorHost=10.0.2.2` và `-Pandroid.testInstrumentationRunnerArguments.practiceMediaSmoke=true`. Android Emulator cần kết nối được Cloudinary để phát hai file thật.
