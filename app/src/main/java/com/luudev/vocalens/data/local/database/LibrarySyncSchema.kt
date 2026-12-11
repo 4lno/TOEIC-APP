@@ -2,6 +2,8 @@ package com.luudev.vocalens.data.local.database
 
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.luudev.vocalens.data.local.dao.LATEST_SELF_RATING_SQL
+import com.luudev.vocalens.data.local.dao.REVIEW_STATUS_SQL
 
 /** Capture every library mutation in the same SQLite transaction, including FK cascades. */
 object LibrarySyncSchema : RoomDatabase.Callback() {
@@ -38,5 +40,40 @@ object LibrarySyncSchema : RoomDatabase.Callback() {
                 AND NOT EXISTS (SELECT 1 FROM library_sync_cursor WHERE userId = NEW.userId AND stream = 'control' AND importing = 1)
             BEGIN INSERT INTO library_sync_queue(userId, stream, documentId, parentId, deleted)
             VALUES (NEW.userId, 'reviewSchedules', NEW.vocabularyId, '', 0); END""")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS library_review_status_insert
+            AFTER INSERT ON vocabulary_reviews WHEN NEW.reviewMode = 'SELF_RATED'
+                AND NOT EXISTS (SELECT 1 FROM library_sync_cursor WHERE userId = NEW.userId AND stream = 'control' AND importing = 1)
+            BEGIN INSERT INTO library_sync_queue(userId, stream, documentId, parentId, deleted)
+            VALUES (NEW.userId, 'reviewStatuses', NEW.vocabularyId, '', 0); END""")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS library_review_status_restore
+            AFTER INSERT ON user_vocabulary
+            WHEN EXISTS (SELECT 1 FROM vocabulary_reviews WHERE userId = NEW.userId
+                    AND vocabularyId = NEW.vocabularyId AND reviewMode = 'SELF_RATED')
+                AND NOT EXISTS (SELECT 1 FROM library_sync_cursor WHERE userId = NEW.userId AND stream = 'control' AND importing = 1)
+            BEGIN INSERT INTO library_sync_queue(userId, stream, documentId, parentId, deleted)
+            VALUES (NEW.userId, 'reviewStatuses', NEW.vocabularyId, '', 0); END""")
+        restoreExistingRatings(db)
+    }
+
+    private fun restoreExistingRatings(db: SupportSQLiteDatabase) {
+        val accounts = """SELECT userId FROM users WHERE NOT EXISTS (
+            SELECT 1 FROM library_sync_cursor c WHERE c.userId = users.userId AND c.stream = 'reviewStatusesSeed')"""
+        val rating = """SELECT $REVIEW_STATUS_SQL FROM vocabulary_reviews
+            WHERE userId = user_vocabulary.userId AND vocabularyId = user_vocabulary.vocabularyId AND $LATEST_SELF_RATING_SQL"""
+        db.beginTransaction()
+        try {
+            db.execSQL("""UPDATE user_vocabulary SET learningStatus = ($rating)
+                WHERE userId IN ($accounts) AND ($rating) IS NOT NULL""")
+            db.execSQL("""INSERT INTO library_sync_queue(userId, stream, documentId, parentId, deleted)
+                SELECT userId, 'reviewStatuses', vocabularyId, '', 0 FROM user_vocabulary
+                WHERE userId IN ($accounts) AND ($rating) IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM library_sync_queue q WHERE q.userId = user_vocabulary.userId
+                        AND q.stream = 'reviewStatuses' AND q.documentId = user_vocabulary.vocabularyId)""")
+            db.execSQL("""INSERT INTO library_sync_cursor(userId, stream, seconds, nanos, importing, initialized, error)
+                SELECT userId, 'reviewStatusesSeed', 0, 0, 0, 1, NULL FROM ($accounts)""")
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 }

@@ -7,6 +7,7 @@ const { doc, setDoc, getDoc, deleteDoc, serverTimestamp, collection, getDocs, qu
 let environment;
 const uid = `library-${Date.now()}`;
 const scheduleUid = `${uid}-schedule`;
+const statusUid = `${uid}-status`;
 const word = () => ({ wordId: 'fish', english: 'fish', phonetic: '/fɪʃ/', meaning: 'cá',
   partOfSpeech: 'noun', exampleSentence: null, category: 'Objects', createdAt: 1, savedAt: 1,
   deleted: false, serverUpdatedAt: serverTimestamp() });
@@ -53,6 +54,9 @@ after(async () => {
       }
       for (const kind of ['vocabulary', 'reviewSchedules']) {
         await deleteDoc(doc(db, 'users', scheduleUid, kind, 'fish'));
+      }
+      for (const kind of ['vocabulary', 'reviewStatuses']) {
+        await deleteDoc(doc(db, 'users', statusUid, kind, 'fish'));
       }
     });
     await environment.cleanup();
@@ -121,4 +125,33 @@ test('review schedules are private and must match a currently saved word', async
   await assertSucceeds(setDoc(wordRef, { ...word(), savedAt: 5 }));
   await assertFails(setDoc(ref(own), schedule()));
   await assertSucceeds(setDoc(ref(own), { ...schedule(), wordSavedAt: 5, reviewedAt: 6, nextReviewAt: 7 }));
+});
+
+test('review status remains private and cannot be overwritten by an older rating', async () => {
+  const own = environment.authenticatedContext(statusUid).firestore();
+  const other = environment.authenticatedContext('other-user').firestore();
+  const guest = environment.unauthenticatedContext().firestore();
+  const ref = db => doc(db, 'users', statusUid, 'reviewStatuses', 'fish');
+  const wordRef = doc(own, 'users', statusUid, 'vocabulary', 'fish');
+  const status = (reviewedAt, learningStatus) => ({
+    wordId: 'fish', reviewedAt, learningStatus, serverUpdatedAt: serverTimestamp()
+  });
+
+  await assertFails(setDoc(ref(own), status(10, 'MASTERED')));
+  await assertSucceeds(setDoc(wordRef, word()));
+  await assertFails(setDoc(ref(own), status(10, 'NEW')));
+  await assertSucceeds(setDoc(ref(own), status(10, 'MASTERED')));
+  await assertFails(getDoc(ref(other)));
+  await assertFails(getDoc(ref(guest)));
+  await assertFails(setDoc(ref(other), status(11, 'LEARNING')));
+  await assertFails(setDoc(ref(own), status(9, 'LEARNING')));
+  await assertSucceeds(setDoc(ref(own), status(10, 'LEARNING')));
+  await assertFails(setDoc(ref(own), status(10, 'MASTERED')));
+  await assertSucceeds(setDoc(ref(own), status(11, 'MASTERED')));
+  await assertFails(deleteDoc(ref(own)));
+
+  await assertSucceeds(setDoc(wordRef, { wordId: 'fish', deleted: true, serverUpdatedAt: serverTimestamp() }));
+  assert.equal((await getDoc(ref(own))).data().learningStatus, 'MASTERED');
+  await assertSucceeds(setDoc(wordRef, { ...word(), savedAt: 12 }));
+  assert.equal((await getDoc(ref(own))).data().reviewedAt, 11);
 });

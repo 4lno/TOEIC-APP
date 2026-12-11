@@ -111,7 +111,7 @@ class LibrarySyncEmulatorTest {
 
             rate(b, "same-day", time(0) + 1000, FlashcardRating.EASY)
             assertEquals(original, schedule(b))
-            assertTrue(b.librarySyncDao().pending(uid).isEmpty())
+            assertEquals(listOf("reviewStatuses"), b.librarySyncDao().pending(uid).map { it.stream })
 
             cloud.disableNetwork().await()
             try {
@@ -144,6 +144,52 @@ class LibrarySyncEmulatorTest {
             val cloudSchedule = cloud.collection("users").document(uid).collection("reviewSchedules").document("fish")
             assertTrue(cloudSchedule.get(Source.SERVER).await().getBoolean("deleted") == true)
             assertTrue(b.librarySyncDao().pending(uid).isEmpty())
+        }
+    }
+
+    @Test fun masterySyncsWithoutScheduleChangesAndRestoresAfterResave() = runBlocking {
+        withDevices { (uid, cloud, a, b) ->
+            val repoA = FirebaseLibrarySyncRepository(a, cloud, { uid })
+            val repoB = FirebaseLibrarySyncRepository(b, cloud, { uid })
+            val word = VocabularyEntity("fish", "fish", "", "cá", createdAt = 1)
+            val at = LocalDate.now().atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            suspend fun rate(db: VocabLensDatabase, id: String, offset: Long, rating: FlashcardRating) {
+                val flashcards = LocalFlashcardRepositoryImpl(db)
+                flashcards.start(uid, id, at + offset)
+                flashcards.review(uid, FlashcardReview(id, word.vocabularyId, rating, at + offset + 1, 1, 1, completed = true))
+            }
+            suspend fun mastered(db: VocabLensDatabase) = db.statisticsDao().observeLibrary(uid).first().mastered
+
+            a.vocabularyDao().saveWord(uid, word, 1)
+            rate(a, "first", 10, FlashcardRating.HARD)
+            repoA.synchronize(uid)
+            repoB.synchronize(uid)
+            val schedule = checkNotNull(b.vocabularyDao().reviewProgress(uid, word.vocabularyId)?.schedule)
+            assertEquals(0, mastered(b))
+
+            rate(a, "same-day", 20, FlashcardRating.GOOD)
+            repoA.synchronize(uid)
+            repoB.synchronize(uid)
+            assertEquals(1, mastered(b))
+            assertEquals(schedule, b.vocabularyDao().reviewProgress(uid, word.vocabularyId)?.schedule)
+            assertTrue(b.studyDao().observeReviews(uid).first().isEmpty())
+
+            rate(a, "delayed", 30, FlashcardRating.EASY)
+            rate(b, "newer", 40, FlashcardRating.AGAIN)
+            repoB.synchronize(uid)
+            repoA.synchronize(uid)
+            assertEquals(0, mastered(a))
+            assertEquals(0, mastered(b))
+
+            rate(a, "remembered", 50, FlashcardRating.EASY)
+            repoA.synchronize(uid)
+            repoB.synchronize(uid)
+            b.vocabularyDao().deleteWord(uid, word.vocabularyId)
+            repoB.synchronize(uid)
+            b.vocabularyDao().saveWord(uid, word, at + 60)
+            repoB.synchronize(uid)
+            assertEquals(1, mastered(b))
+            assertNull(b.vocabularyDao().reviewProgress(uid, word.vocabularyId)?.schedule)
         }
     }
 

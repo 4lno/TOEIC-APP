@@ -54,11 +54,15 @@ abstract class StudyDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertReview(value: VocabularyReviewEntity): Long
     @Query("SELECT * FROM vocabulary_reviews WHERE userId = :uid AND reviewId = :id")
     protected abstract suspend fun review(uid: String, id: String): VocabularyReviewEntity?
+    @Query("""SELECT reviewedAt, $REVIEW_STATUS_SQL AS learningStatus FROM vocabulary_reviews
+        WHERE userId = :uid AND vocabularyId = :wordId AND $LATEST_SELF_RATING_SQL""")
+    abstract suspend fun latestReviewStatus(uid: String, wordId: String): VocabularyReviewStatus?
     @Query("""UPDATE user_vocabulary SET reviewCount = reviewCount + 1,
-        correctCount = correctCount + :correct, learningStatus = CASE WHEN learningStatus = 'NEW' THEN 'LEARNING' ELSE learningStatus END,
+        correctCount = correctCount + :correct,
+        learningStatus = COALESCE(:status, CASE WHEN learningStatus = 'NEW' THEN 'LEARNING' ELSE learningStatus END),
         lastReviewedAt = MAX(COALESCE(lastReviewedAt,0),:at), updatedAt = MAX(updatedAt,:at)
         WHERE userId = :uid AND vocabularyId = :wordId""")
-    protected abstract suspend fun countReview(uid: String, wordId: String, correct: Int, at: Long)
+    protected abstract suspend fun countReview(uid: String, wordId: String, correct: Int, at: Long, status: String?)
     @Transaction
     open suspend fun recordReview(value: VocabularyReviewEntity): Boolean {
         val old = review(value.userId, value.reviewId)
@@ -77,7 +81,10 @@ abstract class StudyDao {
         })
         require(value.reviewId.isNotBlank())
         if (insertReview(value) == -1L) return false
-        countReview(value.userId, value.vocabularyId, if (value.isCorrect == true) 1 else 0, value.reviewedAt)
+        val status = if (value.reviewMode == "SELF_RATED") {
+            latestReviewStatus(value.userId, value.vocabularyId)?.takeIf { it.reviewedAt == value.reviewedAt }?.learningStatus
+        } else null
+        countReview(value.userId, value.vocabularyId, if (value.isCorrect == true) 1 else 0, value.reviewedAt, status)
         return true
     }
 }

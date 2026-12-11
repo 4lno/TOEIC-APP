@@ -43,6 +43,24 @@ service cloud.firestore {
           || (request.resource.data.deleted == false && validSchedule(request.resource.data)));
       allow delete: if false;
     }
+    match /users/{uid}/reviewStatuses/{id} {
+      function validStatus(data) {
+        return validId(id) && data.wordId == id
+          && data.keys().hasOnly(['wordId', 'reviewedAt', 'learningStatus', 'serverUpdatedAt'])
+          && data.reviewedAt is int && data.reviewedAt >= 0
+          && data.learningStatus in ['LEARNING', 'MASTERED']
+          && data.serverUpdatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(uid)/vocabulary/$(id));
+      }
+      allow read: if owner(uid);
+      allow create: if owner(uid) && validStatus(request.resource.data);
+      allow update: if owner(uid) && validStatus(request.resource.data) && (
+        request.resource.data.reviewedAt > resource.data.reviewedAt
+        || (request.resource.data.reviewedAt == resource.data.reviewedAt
+          && (request.resource.data.learningStatus == resource.data.learningStatus
+            || request.resource.data.learningStatus == 'LEARNING')));
+      allow delete: if false;
+    }
     match /users/{uid}/collections/{id} {
       allow read: if owner(uid);
       allow create, update: if owner(uid) && validId(id) && request.resource.data.collectionId == id
