@@ -10,7 +10,7 @@ internal object YoloPostprocessor {
     fun decode(
         values: FloatArray, labels: List<String>, anchors: Int,
         resizedWidth: Int, resizedHeight: Int, padX: Int, padY: Int,
-        side: Int = 640, threshold: Float = .25f
+        side: Int = 640, threshold: Float = .40f
     ): List<RecognizedObject> {
         require(values.size == (labels.size + 4) * anchors)
         require(values.all { it.isFinite() }) { "Model returned invalid values" }

@@ -25,7 +25,9 @@ class YoloPostprocessorTest {
     @Test fun ignoresWeakAndPaddingOnlyDetections() {
         assertTrue(YoloPostprocessor.decode(floatArrayOf(.5f, .05f, .2f, .05f, .9f),
             listOf("Book"), 1, 640, 320, 0, 160).isEmpty())
-        assertTrue(YoloPostprocessor.decode(floatArrayOf(.5f, .5f, .2f, .2f, .1f),
+        assertTrue(YoloPostprocessor.decode(floatArrayOf(.5f, .5f, .2f, .2f, .39f),
             listOf("Book"), 1, 640, 640, 0, 0).isEmpty())
+        assertEquals("Book", YoloPostprocessor.decode(floatArrayOf(.5f, .5f, .2f, .2f, .40f),
+            listOf("Book"), 1, 640, 640, 0, 0).single().label)
     }
 }
