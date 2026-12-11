@@ -7,9 +7,7 @@
     <string name="welcome_pronunciation">/ˈvɪʒ.ən/</string>
     <string name="welcome_camera_caption">AI đang học cùng\nbạn</string>
     <string name="welcome_eyebrow">HỌC TIẾNG ANH THÔNG MINH</string>
-    <string name="welcome_title">Nhìn quanh,</string>
-    <string name="welcome_title_accent">học từ mới</string>
-    <string name="welcome_description">Học tiếng Anh từ mọi điều quanh bạn.</string>
+    <string name="welcome_title">Học tiếng Anh từ mọi điều quanh bạn.</string>
     <string name="welcome_start">Bắt đầu</string>
     <string name="welcome_safety">.</string>
 </resources>

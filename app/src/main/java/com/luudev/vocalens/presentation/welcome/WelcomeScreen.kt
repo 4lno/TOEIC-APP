@@ -33,7 +33,6 @@ import com.luudev.vocalens.presentation.components.WelcomePond
 import com.luudev.vocalens.presentation.theme.VocaLensTheme
 
 private val WelcomeInk = Color(0xFF004C48)
-private val WelcomeTeal = Color(0xFF008C80)
 
 @Composable
 fun WelcomeScreen(
@@ -58,16 +57,8 @@ fun WelcomeScreen(
                     .clip(RoundedCornerShape((52 * unit).dp)))
                 Spacer(Modifier.height((38 * unit).dp))
                 Text(stringResource(R.string.welcome_title), color = WelcomeInk,
-                    fontSize = (42 * unit).sp, lineHeight = (47 * unit).sp,
-                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5 * unit).sp,
-                    textAlign = TextAlign.Center)
-                Text(stringResource(R.string.welcome_title_accent), color = WelcomeTeal,
-                    fontSize = (42 * unit).sp, lineHeight = (47 * unit).sp,
-                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5 * unit).sp,
-                    textAlign = TextAlign.Center)
-                Spacer(Modifier.height((18 * unit).dp))
-                Text(stringResource(R.string.welcome_description), color = Color(0xFF788A86),
-                    fontSize = (14 * unit).sp, lineHeight = (22 * unit).sp,
+                    fontSize = (36 * unit).sp, lineHeight = (42 * unit).sp,
+                    fontWeight = FontWeight.ExtraBold, letterSpacing = (-1 * unit).sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.width((365 * unit).dp))
                 Spacer(Modifier.height((40 * unit).dp))

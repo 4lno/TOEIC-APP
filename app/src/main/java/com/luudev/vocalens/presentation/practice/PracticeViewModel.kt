@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import com.luudev.vocalens.domain.model.*
 import com.luudev.vocalens.domain.usecase.FilterPracticeLessons
 import com.luudev.vocalens.domain.usecase.GetPracticeLessons
+import com.luudev.vocalens.domain.usecase.RefreshPracticeCatalog
 
 data class PracticeUiState(
     val mediaType: PracticeMediaType = PracticeMediaType.Video,
@@ -22,18 +23,21 @@ data class PracticeUiState(
     val featuredLesson: PracticeLesson? = null,
     val lessons: List<PracticeLesson> = emptyList(),
     val selectedLesson: PracticeLesson? = null,
-    val showDownloads: Boolean = false,
-    val storageError: Boolean = false
+    val storageError: Boolean = false,
+    val catalogLoading: Boolean = false,
+    val catalogError: Boolean = false
 )
 
 class PracticeViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val getPracticeLessons: GetPracticeLessons,
-    private val filterPracticeLessons: FilterPracticeLessons = FilterPracticeLessons()
+    private val filterPracticeLessons: FilterPracticeLessons = FilterPracticeLessons(),
+    private val refreshPracticeCatalog: RefreshPracticeCatalog? = null
 ) : ViewModel() {
     private var allLessons = emptyList<PracticeLesson>()
     private var owner: String? = null
     private var observation: Job? = null
+    private var catalogRefresh: Job? = null
     var uiState by mutableStateOf(PracticeUiState(
         mediaType = restoredEnum("practice_media", PracticeMediaType.Video),
         query = savedStateHandle["practice_query"] ?: "",
@@ -46,6 +50,7 @@ class PracticeViewModel(
     fun onUserChanged(uid: String?) {
         if (uid == owner) return
         observation?.cancel()
+        catalogRefresh?.cancel()
         owner = uid
         allLessons = emptyList()
         val sameOwner = savedStateHandle.get<String>("practice_owner") == uid
@@ -54,7 +59,7 @@ class PracticeViewModel(
         }
         savedStateHandle["practice_owner"] = uid
         uiState = if (sameOwner) uiState.copy(featuredLesson = null, lessons = emptyList(), selectedLesson = null,
-            showDownloads = false, storageError = false) else PracticeUiState()
+            storageError = false, catalogLoading = false, catalogError = false) else PracticeUiState()
         if (uid == null) return
         observation = viewModelScope.launch {
             try {
@@ -99,14 +104,30 @@ class PracticeViewModel(
 
     fun onLessonClick(lesson: PracticeLesson) { uiState = uiState.copy(selectedLesson = lesson) }
     fun onDismissLesson() { uiState = uiState.copy(selectedLesson = null) }
-    fun onDownloadsClick() { uiState = uiState.copy(showDownloads = true) }
-    fun onDismissDownloads() { uiState = uiState.copy(showDownloads = false) }
+
+    fun refreshCatalog() {
+        val uid = owner ?: return
+        val refresh = refreshPracticeCatalog ?: return
+        if (catalogRefresh?.isActive == true) return
+        catalogRefresh = viewModelScope.launch {
+            uiState = uiState.copy(catalogLoading = true, catalogError = false)
+            try {
+                refresh()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (owner == uid) uiState = uiState.copy(catalogError = true)
+            } finally {
+                if (owner == uid) uiState = uiState.copy(catalogLoading = false)
+            }
+        }
+    }
 
     private fun refreshLessons() {
         val filtered = filterPracticeLessons(allLessons, uiState.mediaType, uiState.query,
             uiState.filter, uiState.duration, uiState.sort)
-        uiState = uiState.copy(featuredLesson = filtered.firstOrNull { it.isFeatured },
-            lessons = filtered.filterNot { it.isFeatured })
+        val featured = filtered.firstOrNull { it.isFeatured }
+        uiState = uiState.copy(featuredLesson = featured, lessons = filtered.filterNot { it.id == featured?.id })
     }
 
     private inline fun <reified T : Enum<T>> restoredEnum(key: String, default: T): T =

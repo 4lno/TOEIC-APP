@@ -64,16 +64,19 @@ fun PracticeScreen(
     onDurationSelected: (PracticeDuration) -> Unit,
     onToggleSort: () -> Unit,
     onLessonClick: (PracticeLesson) -> Unit,
-    onDismissLesson: () -> Unit,
-    onDownloadsClick: () -> Unit,
-    onDismissDownloads: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxSize().pondBackground().imePadding()) {
-        PracticeTopBar(onBackClick, onDownloadsClick)
+        PracticeTopBar(onBackClick, onRefresh, uiState.catalogLoading)
         LazyColumn(Modifier.widthIn(max = 600.dp).fillMaxWidth().weight(1f).align(Alignment.CenterHorizontally),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            if (uiState.catalogLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (uiState.catalogError) item {
+                Text(stringResource(R.string.practice_catalog_cached), color = Muted,
+                    style = MaterialTheme.typography.bodySmall)
+            }
             item {
                 MediaTypeSelector(uiState.mediaType, onMediaTypeSelected)
                 Spacer(Modifier.height(13.dp))
@@ -106,7 +109,7 @@ fun PracticeScreen(
                 }
             }
             items(uiState.lessons, key = { it.id }) { lesson -> LessonCard(lesson) { onLessonClick(lesson) } }
-            if (uiState.lessons.isEmpty() && uiState.featuredLesson == null) item {
+            if (uiState.lessons.isEmpty() && uiState.featuredLesson == null && !uiState.catalogLoading) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AppIcon(AppGlyph.Headphones, Muted, Modifier.size(35.dp))
                     Spacer(Modifier.height(15.dp))
@@ -117,31 +120,10 @@ fun PracticeScreen(
             }
         }
     }
-    uiState.selectedLesson?.let { lesson ->
-        AlertDialog(onDismissRequest = onDismissLesson, containerColor = KoiColors.Surface,
-            title = { Text(lesson.title, color = Ink) },
-            text = {
-                Column {
-                    Image(painterResource(artwork(lesson.artworkKey)), null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp)))
-                    Spacer(Modifier.height(14.dp))
-                    Text(lesson.category, color = Blue, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
-                    Text(stringResource(R.string.practice_featured_meta, lesson.durationSeconds / 60,
-                        difficultyLabel(lesson.difficulty)), color = Muted)
-                    Spacer(Modifier.height(14.dp))
-                    Text(stringResource(R.string.practice_media_unavailable))
-                }
-            }, confirmButton = { TextButton(onClick = onDismissLesson) { Text(stringResource(R.string.practice_close), color = Blue) } })
-    }
-    if (uiState.showDownloads) AlertDialog(onDismissRequest = onDismissDownloads,
-        title = { Text(stringResource(R.string.practice_downloads)) },
-        text = { Text(stringResource(R.string.practice_downloads_empty)) }, containerColor = KoiColors.Surface,
-        confirmButton = { TextButton(onClick = onDismissDownloads) { Text(stringResource(R.string.practice_close), color = Blue) } })
 }
 
 @Composable
-private fun PracticeTopBar(onBackClick: () -> Unit, onDownloadsClick: () -> Unit) {
+private fun PracticeTopBar(onBackClick: () -> Unit, onRefresh: () -> Unit, loading: Boolean) {
     Column {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(onClick = onBackClick, modifier = Modifier.size(42.dp), color = Color.White,
@@ -152,9 +134,7 @@ private fun PracticeTopBar(onBackClick: () -> Unit, onDownloadsClick: () -> Unit
             }
             Text(stringResource(R.string.practice_title), color = Ink, fontSize = 15.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-            IconButton(onClick = onDownloadsClick) {
-                AppIcon(AppGlyph.Download, Ink, description = stringResource(R.string.practice_downloads))
-            }
+            TextButton(onClick = onRefresh, enabled = !loading) { Text(stringResource(R.string.practice_refresh)) }
         }
         HorizontalDivider(color = Outline.copy(alpha = 0.65f))
     }
@@ -319,7 +299,7 @@ private fun sectionTitle(mediaType: PracticeMediaType, sort: PracticeSort) = str
     else -> R.string.practice_popular_podcasts
 })
 
-private fun artwork(key: String) = when (key) {
+internal fun artwork(key: String) = when (key) {
     "cafe" -> R.drawable.practice_cafe
     "workspace" -> R.drawable.practice_workspace
     else -> R.drawable.practice_student
@@ -332,6 +312,6 @@ private fun durationLabel(seconds: Int) = String.format(Locale.ROOT, "%02d:%02d"
 @Composable
 private fun PracticeScreenPreview() {
     VocaLensTheme(darkTheme = false, dynamicColor = false) {
-        PracticeScreen(PracticeUiState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        PracticeScreen(PracticeUiState(), {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

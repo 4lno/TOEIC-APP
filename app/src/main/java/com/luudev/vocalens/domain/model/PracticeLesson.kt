@@ -20,3 +20,11 @@ data class PracticeLesson(
     val isToeic: Boolean = false,
     val isFeatured: Boolean = false
 )
+
+data class LessonPlayback(
+    val id: String,
+    val title: String,
+    val mediaType: PracticeMediaType,
+    val mediaUrl: String,
+    val resumePositionMs: Long
+)

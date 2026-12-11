@@ -81,12 +81,14 @@ fun LoginScreen(
             ) {
                 BrandHeader()
                 Spacer(Modifier.height(30.dp))
-                Text(stringResource(R.string.login_title), color = LoginInk,
-                    fontSize = 24.sp, lineHeight = 31.sp, letterSpacing = (-0.6).sp,
-                    textAlign = TextAlign.Center)
-                Spacer(Modifier.height(9.dp))
-                Text(stringResource(R.string.login_subtitle), color = LoginMuted,
-                    fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
+                Text(
+                    text = stringResource(R.string.login_subtitle),
+                    color = KoiColors.DeepWater,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 27.sp,
+                    textAlign = TextAlign.Center
+                )
                 Spacer(Modifier.height(27.dp))
                 Column(Modifier.fillMaxWidth()) {
                     FieldLabel(stringResource(R.string.login_email_label))

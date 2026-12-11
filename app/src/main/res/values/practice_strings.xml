@@ -25,10 +25,16 @@
     <string name="practice_newest">Mới nhất</string>
     <string name="practice_progress">%1$d%% xong</string>
     <string name="practice_open_lesson">Mở bài học %1$s</string>
-    <string name="practice_downloads">Bài học tải xuống</string>
-    <string name="practice_downloads_empty">Chưa có bài học tải xuống.</string>
-    <string name="practice_media_unavailable">Trình phát Video/Podcast chưa được tích hợp.</string>
+    <string name="practice_refresh">Tải lại</string>
+    <string name="practice_retry">Thử lại</string>
+    <string name="practice_catalog_cached">Chưa tải được danh mục mới. Đang hiển thị các bài đã lưu.</string>
+    <string name="practice_player_back">Về danh sách bài học</string>
+    <string name="practice_fullscreen">Toàn màn hình</string>
+    <string name="practice_exit_fullscreen">Thoát toàn màn hình</string>
+    <string name="practice_player_error">Không phát được bài này. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="practice_play">Phát</string>
+    <string name="practice_pause">Tạm dừng</string>
+    <string name="practice_speed">Tốc độ %1$s×</string>
     <string name="practice_no_results">Không tìm thấy bài học phù hợp</string>
     <string name="practice_no_results_body">Thử tìm từ khác hoặc thay đổi bộ lọc.</string>
-    <string name="practice_close">Đóng</string>
 </resources>

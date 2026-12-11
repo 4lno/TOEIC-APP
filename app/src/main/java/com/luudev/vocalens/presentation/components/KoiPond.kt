@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import com.luudev.vocalens.presentation.theme.KoiColors
@@ -127,8 +128,10 @@ internal fun KoiFeatureArtwork(variant: Int, modifier: Modifier = Modifier) {
 fun Modifier.pondBackground(prominent: Boolean = false): Modifier {
     val phase = LocalPondPhase.current ?: rememberPondPhase()
     return drawBehind {
-        drawPond(phase.value, ambient = !prominent)
-        if (prominent) drawRect(KoiColors.DeepWater.copy(alpha = .60f))
+        clipRect {
+            drawPond(phase.value, ambient = !prominent)
+            if (prominent) drawRect(KoiColors.DeepWater.copy(alpha = .60f))
+        }
     }
 }
 
@@ -192,13 +195,13 @@ private fun DrawScope.drawPond(phase: Float, ambient: Boolean) {
                 style = Stroke(1.3f))
             drawCircle(KoiColors.Lily.copy(alpha = .7f), radius * .22f, p + Offset(radius * .6f, radius * .4f))
         }
-        stone(.02f, .03f, 38f)
-        stone(.12f, -.02f, 26f)
-        stone(-.02f, .19f, 27f)
         stone(.98f, .98f, 33f)
         stone(.90f, 1.02f, 22f)
         stone(1.02f, .82f, 21f)
 
+        lily(point(.27f, .035f), 15f)
+        lily(point(.055f, .12f), 17f)
+        lily(point(.18f, .066f), 25f, flower = true)
         lily(point(.79f, .20f), 26f)
         lily(point(.89f, .28f), 16f)
         lily(point(.73f, .31f), 13f)

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="login_title">Chào mừng bạn trở lại!</string>
     <string name="login_subtitle">Tiếp tục hành trình chinh phục tiếng Anh của bạn.</string>
     <string name="login_email_label">Email</string>
     <string name="login_email_hint">minhanh@email.com</string>

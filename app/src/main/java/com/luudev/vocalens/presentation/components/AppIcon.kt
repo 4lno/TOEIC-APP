@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.unit.dp
 
-internal enum class AppGlyph { Home, Book, Camera, Practice, Person, Bell, Flame, Check, Clock, Chevron, Headphones, Mic, Flashcard, Back, Search, Sort, Sound, Trash, Close, Play, Download, Sparkles, Edit, Target, Chart, Settings, Logout }
+internal enum class AppGlyph { Home, Book, Camera, Practice, Person, Bell, Flame, Check, Clock, Chevron, Headphones, Mic, Flashcard, Back, Search, Sort, Sound, Trash, Close, Play, Expand, Download, Sparkles, Edit, Target, Chart, Settings, Logout }
 
 @Composable
 internal fun AppIcon(glyph: AppGlyph, color: Color, modifier: Modifier = Modifier.size(22.dp), description: String? = null) {
@@ -56,6 +56,12 @@ internal fun AppIcon(glyph: AppGlyph, color: Color, modifier: Modifier = Modifie
                     }
                     AppGlyph.Play -> {
                         moveTo(7f, 3f); lineTo(20f, 12f); lineTo(7f, 21f); close()
+                    }
+                    AppGlyph.Expand -> {
+                        moveTo(9f, 4f); lineTo(4f, 4f); lineTo(4f, 9f)
+                        moveTo(15f, 4f); lineTo(20f, 4f); lineTo(20f, 9f)
+                        moveTo(20f, 15f); lineTo(20f, 20f); lineTo(15f, 20f)
+                        moveTo(9f, 20f); lineTo(4f, 20f); lineTo(4f, 15f)
                     }
                     AppGlyph.Download -> {
                         moveTo(12f, 2f); lineTo(12f, 16f)
