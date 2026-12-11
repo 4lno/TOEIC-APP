@@ -1,6 +1,7 @@
 package com.luudev.vocalens.presentation.vocabulary
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -107,14 +109,19 @@ fun VocabularyRoute(viewModel: VocabularyViewModel, collectionViewModel: Collect
                     text = { Text(stringResource(R.string.collection_tab)) })
             }
             viewModel.uiState.librarySyncStatus?.let { status ->
+                val message = when {
+                    status.error -> stringResource(R.string.library_sync_error)
+                    status.pending > 0 -> stringResource(R.string.library_sync_pending, status.pending)
+                    else -> stringResource(R.string.library_sync_hint)
+                }
                 Surface(color = KoiColors.Surface) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(when {
-                            status.error -> R.string.library_sync_error
-                            status.pending > 0 -> R.string.library_sync_pending
-                            else -> R.string.library_sync_hint
-                        }, status.pending), modifier = Modifier.weight(1f), color = KoiColors.Muted,
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(message, modifier = Modifier.weight(1f), color = KoiColors.Ink,
+                            style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = viewModel::onSyncLibrary) { Text(stringResource(R.string.library_sync_action)) }
                     }
                 }
