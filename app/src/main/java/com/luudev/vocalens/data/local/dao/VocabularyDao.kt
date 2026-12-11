@@ -5,6 +5,8 @@ import com.luudev.vocalens.data.local.entity.*
 import com.luudev.vocalens.domain.model.FlashcardSchedule
 import kotlinx.coroutines.flow.Flow
 
+data class DueWordCounts(val due: Int, val overdue: Int)
+
 data class VocabularyReviewProgress(
     val savedAt: Long,
     val lastReviewedAt: Long?,
@@ -30,6 +32,9 @@ abstract class VocabularyDao {
         WHERE uv.userId = :userId AND uv.nextReviewAt < :before
         ORDER BY uv.nextReviewAt, uv.vocabularyId""")
     abstract fun observeDueWords(userId: String, before: Long): Flow<List<VocabularyEntity>>
+    @Query("""SELECT COUNT(*) AS due, COALESCE(SUM(nextReviewAt < :today), 0) AS overdue FROM user_vocabulary
+        WHERE userId = :userId AND nextReviewAt < :tomorrow""")
+    abstract fun observeDueCounts(userId: String, today: Long, tomorrow: Long): Flow<DueWordCounts>
     @Query("""SELECT savedAt, lastReviewedAt, nextReviewAt, reviewIntervalDays, scheduleReviewedAt FROM user_vocabulary
         WHERE userId = :userId AND vocabularyId = :wordId""")
     abstract suspend fun reviewProgress(userId: String, wordId: String): VocabularyReviewProgress?

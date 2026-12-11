@@ -12,6 +12,8 @@ abstract class StudyDao {
     abstract fun observeSessions(uid: String): Flow<List<StudySessionEntity>>
     @Query("SELECT * FROM vocabulary_reviews WHERE userId = :uid ORDER BY reviewedAt DESC")
     abstract fun observeReviews(uid: String): Flow<List<VocabularyReviewEntity>>
+    @Query("""SELECT * FROM vocabulary_reviews WHERE userId = :uid AND reviewedAt >= :from AND reviewedAt < :until""")
+    abstract fun observeReviewsInRange(uid: String, from: Long, until: Long): Flow<List<VocabularyReviewEntity>>
     @Query("SELECT * FROM study_sessions WHERE userId = :uid AND sessionId = :id")
     abstract suspend fun session(uid: String, id: String): StudySessionEntity?
     @Query("SELECT COUNT(*) FROM vocabulary_reviews WHERE userId = :uid AND sessionId = :id")

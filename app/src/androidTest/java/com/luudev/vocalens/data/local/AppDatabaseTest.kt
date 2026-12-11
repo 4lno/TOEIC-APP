@@ -10,12 +10,15 @@ import com.luudev.vocalens.data.local.entity.*
 import com.luudev.vocalens.data.repository.*
 import com.luudev.vocalens.domain.model.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseTest {
@@ -214,6 +217,67 @@ class AppDatabaseTest {
         db.librarySyncDao().acknowledge("A", event.stream, event.documentId, event.parentId, event.sequence)
         LibrarySyncSchema.onOpen(db.openHelper.writableDatabase)
         assertTrue(db.librarySyncDao().pending("A").isEmpty())
+    }
+
+    @Test fun studyStatisticsDeduplicateDailyWordsAndTrackRatingsAndDueBoundaries() = runBlocking {
+        save("A"); save("B")
+        val vocabulary = db.vocabularyDao()
+        val study = db.studyDao()
+        val library = LocalVocabularyRepositoryImpl(vocabulary)
+        library.saveWord("A", word.copy(id = "cup", english = "Cup"))
+        library.saveWord("A", word.copy(id = "fish", english = "Fish"))
+        db.userDao().save("A", "An", 4, reminder = true, sound = true, now = 1)
+        val date = LocalDate.of(2026, 3, 8)
+        val today = StudyDay(date, ZoneId.of("America/New_York"))
+        val days = MutableStateFlow(today)
+        val repository = LocalStudyStatisticsRepositoryImpl(db.userDao(), study, vocabulary, days)
+        suspend fun rate(at: Long, rating: FlashcardRating, duration: Long, uid: String = "A", wordId: String = "book") {
+            val id = "flash-$at"
+            start(uid, id, at)
+            study.recordReview(VocabularyReviewEntity(uid, id, id, wordId, "SELF_RATED", rating.name, reviewedAt = at + 1))
+            study.finish(uid, id, "COMPLETED", at + duration, duration, 5)
+        }
+
+        rate(today.startOf(date.minusDays(30)), FlashcardRating.EASY, 1000)
+        rate(today.startOf(date.minusDays(7)), FlashcardRating.HARD, 1000)
+        rate(today.startsAt - 120_000, FlashcardRating.GOOD, 60_000)
+        rate(today.startsAt, FlashcardRating.AGAIN, 60_000)
+        rate(today.startsAt + 120_000, FlashcardRating.HARD, 40_000)
+        rate(today.startsAt + 240_000, FlashcardRating.EASY, 90_000, wordId = "cup")
+        rate(today.startsAt, FlashcardRating.EASY, 60_000, uid = "B")
+        val lesson = LessonEntity("lesson-stats", "Lesson", mediaType = "VIDEO", mediaUrl = "https://example.com/lesson.mp4",
+            durationSeconds = 300, difficulty = "EASY", publishedAt = 1, updatedAt = 1)
+        db.lessonDao().saveLesson(lesson)
+        val lessonStart = today.startsAt + 360_000
+        study.start(StudySessionEntity("A", "lesson-session", lessonId = lesson.lessonId, sessionType = "LESSON", startedAt = lessonStart))
+        study.finish("A", "lesson-session", "COMPLETED", lessonStart + 300_000, 300_000, 0)
+
+        vocabulary.saveReviewSchedule("A", "book", today.startsAt - 1, 1, today.startsAt - 120_000)
+        vocabulary.saveReviewSchedule("A", "cup", today.startsAt, 1, today.startsAt - 120_000)
+        vocabulary.saveReviewSchedule("A", "fish", today.endsAt, 1, today.startsAt)
+        vocabulary.saveReviewSchedule("B", "book", today.startsAt, 1, today.startsAt - 120_000)
+
+        val report = repository.observeStatistics("A").first()
+        assertEquals(4, report.targetWords)
+        assertEquals(2, report.reviewedToday)
+        assertEquals(2, report.remainingWords)
+        assertEquals(0.5f, report.progress, 0.001f)
+        assertEquals(2, report.streakDays)
+        assertEquals(3, report.flashcardMinutesToday)
+        assertEquals(30, report.totalXp)
+        assertEquals(2, report.dueWords)
+        assertEquals(1, report.overdueWords)
+        assertEquals(30, report.days.size)
+        assertEquals(mapOf(FlashcardRating.AGAIN to 1, FlashcardRating.HARD to 1, FlashcardRating.EASY to 1), report.days.last().ratings)
+        assertEquals(1, report.days.takeLast(7).sumOf { it.ratings[FlashcardRating.HARD] ?: 0 })
+        assertEquals(2, report.days.sumOf { it.ratings[FlashcardRating.HARD] ?: 0 })
+        assertEquals(1, report.days.sumOf { it.ratings[FlashcardRating.EASY] ?: 0 })
+
+        days.value = StudyDay(date.plusDays(1), today.zone)
+        val tomorrow = repository.observeStatistics("A").first()
+        assertEquals(0, tomorrow.reviewedToday)
+        assertEquals(3, tomorrow.dueWords)
+        assertEquals(2, tomorrow.overdueWords)
     }
 
     @Test fun flashcardInvalidCompletionRollsBackReviewAndInterruptedSessionCanRestart() = runBlocking {

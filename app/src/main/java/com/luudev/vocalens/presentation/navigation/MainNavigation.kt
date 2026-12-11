@@ -28,11 +28,12 @@ import com.luudev.vocalens.presentation.vocabulary.VocabularyViewModel
 import com.luudev.vocalens.presentation.practice.PracticeScreen
 import com.luudev.vocalens.presentation.practice.PracticePlayerRoute
 import com.luudev.vocalens.presentation.practice.PracticeViewModel
-import com.luudev.vocalens.presentation.profile.ProfileDialog
 import com.luudev.vocalens.presentation.profile.ProfileScreen
 import com.luudev.vocalens.presentation.profile.ProfileViewModel
 import com.luudev.vocalens.presentation.ranking.RankingViewModel
 import com.luudev.vocalens.presentation.ranking.RankingRoute
+import com.luudev.vocalens.presentation.statistics.StudyStatisticsRoute
+import com.luudev.vocalens.presentation.statistics.StudyStatisticsViewModel
 
 /** Hosts main destinations. Screens and the bottom bar only emit navigation events. */
 @Composable
@@ -48,16 +49,32 @@ fun MainNavigation(
     practiceViewModel: PracticeViewModel,
     profileViewModel: ProfileViewModel,
     rankingViewModel: RankingViewModel,
+    statisticsViewModel: StudyStatisticsViewModel,
     onLogoutConfirmed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var destination by rememberSaveable { mutableStateOf(MainDestination.Home) }
     var flashcardOrigin by rememberSaveable { mutableStateOf(MainDestination.Home) }
+    var statisticsOrigin by rememberSaveable { mutableStateOf(MainDestination.Home) }
+    var startDueOnOpen by rememberSaveable { mutableStateOf(false) }
     val stateHolder = rememberSaveableStateHolder()
     val showingPlayer = destination == MainDestination.Practice && practiceViewModel.uiState.selectedLesson != null
 
     BackHandler(enabled = destination != MainDestination.Home) {
-        destination = MainDestination.Home
+        destination = if (destination == MainDestination.Statistics) statisticsOrigin else MainDestination.Home
+    }
+
+    fun openFlashcards(origin: MainDestination, dueOnly: Boolean = false) {
+        flashcardViewModel.prepare()
+        flashcardOrigin = origin
+        startDueOnOpen = dueOnly
+        destination = MainDestination.Flashcards
+    }
+
+    fun openStatistics(origin: MainDestination) {
+        stateHolder.removeState(MainDestination.Statistics.name)
+        statisticsOrigin = origin
+        destination = MainDestination.Statistics
     }
 
     Scaffold(
@@ -65,7 +82,7 @@ fun MainNavigation(
         containerColor = if (destination == MainDestination.Profile) KoiColors.DeepWater else KoiColors.Mint,
         contentWindowInsets = if (showingPlayer) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
         bottomBar = {
-            if (destination != MainDestination.Flashcards && !showingPlayer) {
+            if (destination != MainDestination.Flashcards && destination != MainDestination.Statistics && !showingPlayer) {
                 BottomNavigationBar(destination.tab, onTabSelected = { tab ->
                     destination = MainDestination.fromTab(tab)
                 })
@@ -80,34 +97,31 @@ fun MainNavigation(
                         when (action) {
                             HomeAction.Camera -> destination = MainDestination.Camera
                             HomeAction.Profile -> destination = MainDestination.Profile
-                            HomeAction.Statistics -> {
-                                profileViewModel.onOpenDialog(ProfileDialog.Statistics)
-                                destination = MainDestination.Profile
-                            }
+                            HomeAction.Statistics -> openStatistics(MainDestination.Home)
                             HomeAction.Ranking -> destination = MainDestination.Ranking
                             HomeAction.Vocabulary -> destination = MainDestination.Vocabulary
-                            HomeAction.Flashcards -> {
-                                flashcardViewModel.prepare()
-                                flashcardOrigin = MainDestination.Home
-                                destination = MainDestination.Flashcards
-                            }
+                            HomeAction.Flashcards -> openFlashcards(MainDestination.Home)
                             HomeAction.Practice, HomeAction.Listening, HomeAction.Courses -> destination = MainDestination.Practice
                             else -> onHomeAction(action)
                         }
                     }, onDismissAction = onDismissHomeAction)
                     MainDestination.Vocabulary -> VocabularyRoute(vocabularyViewModel, collectionViewModel,
-                        onStartFlashcards = {
-                            flashcardViewModel.prepare()
-                            flashcardOrigin = MainDestination.Vocabulary
-                            destination = MainDestination.Flashcards
-                        },
+                        onStartFlashcards = { openFlashcards(MainDestination.Vocabulary) },
                         soundEnabled = profileViewModel.uiState.profile.soundEnabled) {
                         destination = MainDestination.Home
                     }
-                    MainDestination.Flashcards -> FlashcardRoute(flashcardViewModel,
-                        soundEnabled = profileViewModel.uiState.profile.soundEnabled,
-                        onBack = { destination = flashcardOrigin },
-                        onOpenVocabulary = { destination = MainDestination.Vocabulary })
+                    MainDestination.Flashcards -> {
+                        val loading = flashcardViewModel.uiState.loading
+                        LaunchedEffect(startDueOnOpen, loading) {
+                            if (startDueOnOpen && !loading) {
+                                startDueOnOpen = false
+                                flashcardViewModel.startDue()
+                            }
+                        }
+                        FlashcardRoute(flashcardViewModel, soundEnabled = profileViewModel.uiState.profile.soundEnabled,
+                            onBack = { destination = flashcardOrigin },
+                            onOpenVocabulary = { destination = MainDestination.Vocabulary })
+                    }
                     MainDestination.Practice -> {
                         LaunchedEffect(practiceViewModel) { practiceViewModel.refreshCatalog() }
                         val lesson = practiceViewModel.uiState.selectedLesson
@@ -128,6 +142,9 @@ fun MainNavigation(
                         }
                     }
                     MainDestination.Ranking -> RankingRoute(rankingViewModel, onBack = { destination = MainDestination.Home })
+                    MainDestination.Statistics -> StudyStatisticsRoute(statisticsViewModel,
+                        onBack = { destination = statisticsOrigin },
+                        onReviewDue = { openFlashcards(MainDestination.Statistics, dueOnly = true) })
                     MainDestination.Profile -> ProfileScreen(
                         uiState = profileViewModel.uiState,
                         onOpenDialog = profileViewModel::onOpenDialog,
@@ -139,6 +156,7 @@ fun MainNavigation(
                         onSaveGoal = profileViewModel::onSaveGoal,
                         onReminderChanged = profileViewModel::onReminderChanged,
                         onSoundChanged = profileViewModel::onSoundChanged,
+                        onOpenStatistics = { openStatistics(MainDestination.Profile) },
                         onLogoutConfirmed = onLogoutConfirmed
                     )
                     MainDestination.Camera -> CameraRoute(cameraViewModel,

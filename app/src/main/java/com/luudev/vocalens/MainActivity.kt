@@ -80,6 +80,9 @@ import com.luudev.vocalens.data.sync.XpSyncScheduler
 import com.luudev.vocalens.domain.usecase.ObserveRanking
 import com.luudev.vocalens.domain.usecase.RequestXpSync
 import com.luudev.vocalens.presentation.ranking.RankingViewModel
+import com.luudev.vocalens.data.repository.LocalStudyStatisticsRepositoryImpl
+import com.luudev.vocalens.domain.usecase.ObserveStudyStatistics
+import com.luudev.vocalens.presentation.statistics.StudyStatisticsViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -167,6 +170,12 @@ class MainActivity : ComponentActivity() {
                 ProfileViewModel(GetProfile(repository), SaveProfile(repository))
             }
         })[ProfileViewModel::class.java]
+        val statisticsViewModel = ViewModelProvider(this, viewModelFactory {
+            initializer {
+                val repository = LocalStudyStatisticsRepositoryImpl(database.userDao(), database.studyDao(), database.vocabularyDao())
+                StudyStatisticsViewModel(ObserveStudyStatistics(repository))
+            }
+        })[StudyStatisticsViewModel::class.java]
         setContent {
             VocaLensTheme(darkTheme = false, dynamicColor = false) {
                 var sessionReady by remember { mutableStateOf(false) }
@@ -181,6 +190,7 @@ class MainActivity : ComponentActivity() {
                     cameraWordViewModel.onUserChanged(null)
                     if (user == null) flashcardViewModel.onUserChanged(null)
                     profileViewModel.onUserChanged(null)
+                    statisticsViewModel.onUserChanged(null)
                     practiceViewModel.onUserChanged(null)
                     homeViewModel.onUserChanged(null)
                     rankingViewModel.onUserChanged(null)
@@ -192,6 +202,7 @@ class MainActivity : ComponentActivity() {
                             cameraWordViewModel.onUserChanged(user.uid)
                             flashcardViewModel.onUserChanged(user.uid)
                             profileViewModel.onUserChanged(user.uid)
+                            statisticsViewModel.onUserChanged(user.uid)
                             practiceViewModel.onUserChanged(user.uid)
                             homeViewModel.onUserChanged(user.uid)
                             rankingViewModel.onUserChanged(user.uid)
@@ -240,6 +251,7 @@ class MainActivity : ComponentActivity() {
                         practiceViewModel = practiceViewModel,
                         profileViewModel = profileViewModel,
                         rankingViewModel = rankingViewModel,
+                        statisticsViewModel = statisticsViewModel,
                         onLogoutConfirmed = {
                             user?.uid?.let(xpSyncScheduler::cancel)
                             user?.uid?.let(librarySyncScheduler::cancel)
@@ -249,6 +261,7 @@ class MainActivity : ComponentActivity() {
                             cameraWordViewModel.onUserChanged(null)
                             flashcardViewModel.onUserChanged(null)
                             profileViewModel.onUserChanged(null)
+                            statisticsViewModel.onUserChanged(null)
                             practiceViewModel.onUserChanged(null)
                             homeViewModel.onUserChanged(null)
                             profileViewModel.onDismissDialog()

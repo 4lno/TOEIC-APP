@@ -54,6 +54,7 @@ fun ProfileScreen(
     onSaveGoal: () -> Unit,
     onReminderChanged: (Boolean) -> Unit,
     onSoundChanged: (Boolean) -> Unit,
+    onOpenStatistics: () -> Unit,
     onLogoutConfirmed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -85,7 +86,7 @@ fun ProfileScreen(
                         HorizontalDivider(color = Outline.copy(alpha = 0.65f))
                         ProfileRow(AppGlyph.Chart, Color(0xFF00AB9D), Color(0xFFCFFAF1),
                             stringResource(R.string.profile_stats), stringResource(R.string.profile_stats_caption),
-                            onClick = { onOpenDialog(ProfileDialog.Statistics) })
+                            onClick = onOpenStatistics)
                         HorizontalDivider(color = Outline.copy(alpha = 0.65f))
                         ProfileRow(AppGlyph.Bell, Color(0xFFEA9200), Color(0xFFFFF3C5),
                             stringResource(R.string.profile_reminder),
@@ -257,7 +258,6 @@ private fun ProfileDialogContent(dialog: ProfileDialog, state: ProfileUiState, o
     val title = stringResource(when (dialog) {
         ProfileDialog.EditInfo -> R.string.profile_edit_info
         ProfileDialog.EditGoal -> R.string.profile_goal_title
-        ProfileDialog.Statistics -> R.string.profile_stats
         ProfileDialog.Settings -> R.string.profile_settings
         ProfileDialog.ReminderInfo -> R.string.profile_reminder
         ProfileDialog.Logout -> R.string.profile_logout
@@ -288,9 +288,6 @@ private fun ProfileDialogContent(dialog: ProfileDialog, state: ProfileUiState, o
                         }
                         if (state.validation.invalidGoal) Text(stringResource(R.string.profile_goal_error), color = MaterialTheme.colorScheme.error)
                     }
-                    ProfileDialog.Statistics -> Text(stringResource(R.string.profile_stats_body,
-                        state.profile.wordsLearned, state.profile.streakDays, formatNumber(state.profile.totalXp),
-                        state.profile.wordsToday, state.profile.dailyGoal))
                     ProfileDialog.Settings -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.profile_sound), modifier = Modifier.weight(1f))
@@ -325,6 +322,6 @@ private fun formatNumber(value: Int) = NumberFormat.getIntegerInstance(Locale.fo
 @Composable
 private fun ProfileScreenPreview() {
     VocaLensTheme(darkTheme = false, dynamicColor = false) {
-        ProfileScreen(ProfileUiState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        ProfileScreen(ProfileUiState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

@@ -1,6 +1,7 @@
 package com.luudev.vocalens.data.repository
 
 import androidx.room.withTransaction
+import com.luudev.vocalens.data.local.observeStudyDay
 import com.luudev.vocalens.data.local.database.VocabLensDatabase
 import com.luudev.vocalens.data.local.entity.StudySessionEntity
 import com.luudev.vocalens.data.local.entity.VocabularyReviewEntity
@@ -11,13 +12,9 @@ import com.luudev.vocalens.domain.model.FlashcardReview
 import com.luudev.vocalens.domain.repository.FlashcardRepository
 import com.luudev.vocalens.domain.usecase.CalculateFlashcardXp
 import com.luudev.vocalens.domain.usecase.ScheduleFlashcardReview
-import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 class LocalFlashcardRepositoryImpl(
@@ -30,17 +27,8 @@ class LocalFlashcardRepositoryImpl(
     private val scheduleReview = ScheduleFlashcardReview()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeDueWords(userId: String) = flow {
-        while (true) {
-            val now = Instant.now()
-            val zone = ZoneId.systemDefault()
-            val tomorrow = now.atZone(zone).toLocalDate().plusDays(1)
-                .atStartOfDay(zone).toInstant().toEpochMilli()
-            emit(tomorrow)
-            delay((tomorrow - now.toEpochMilli()).coerceIn(1, 60_000))
-        }
-    }.distinctUntilChanged().flatMapLatest { before ->
-        vocabulary.observeDueWords(userId, before).map { words -> words.map { it.toDomain() } }
+    override fun observeDueWords(userId: String) = observeStudyDay().flatMapLatest { day ->
+        vocabulary.observeDueWords(userId, day.endsAt).map { words -> words.map { it.toDomain() } }
     }
 
     override suspend fun start(userId: String, sessionId: String, startedAt: Long) = database.withTransaction {
