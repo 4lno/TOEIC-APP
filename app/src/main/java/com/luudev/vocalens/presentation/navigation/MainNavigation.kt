@@ -53,6 +53,7 @@ fun MainNavigation(
     var destination by rememberSaveable { mutableStateOf(MainDestination.Home) }
     var flashcardOrigin by rememberSaveable { mutableStateOf(MainDestination.Home) }
     val stateHolder = rememberSaveableStateHolder()
+    val showingPlayer = destination == MainDestination.Practice && practiceViewModel.uiState.selectedLesson != null
 
     BackHandler(enabled = destination != MainDestination.Home) {
         destination = MainDestination.Home
@@ -61,10 +62,9 @@ fun MainNavigation(
     Scaffold(
         modifier = modifier,
         containerColor = if (destination == MainDestination.Profile) KoiColors.DeepWater else KoiColors.Mint,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = if (showingPlayer) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
         bottomBar = {
-            if (destination != MainDestination.Flashcards &&
-                (destination != MainDestination.Practice || practiceViewModel.uiState.selectedLesson == null)) {
+            if (destination != MainDestination.Flashcards && !showingPlayer) {
                 BottomNavigationBar(destination.tab, onTabSelected = { tab ->
                     destination = MainDestination.fromTab(tab)
                 })

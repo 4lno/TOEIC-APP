@@ -2,12 +2,15 @@ package com.luudev.vocalens.data.media
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.Configuration
 import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -60,13 +63,14 @@ class PracticePlaybackSmokeTest {
             assertEquals("The 12 English Tenses Explained", repo.getPlayback(user.uid, video)?.title)
             automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
             automation.executeShellCommand("wm dismiss-keyguard").close()
-            ActivityScenario.launch(MainActivity::class.java).use {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 click(context, R.string.home_nav_practice)
                 click(context, R.string.practice_podcast)
                 click(context, R.string.practice_start)
                 val controller = connect(context)
                 try {
                     awaitLesson(controller, podcast)
+                    compose.onNodeWithContentDescription(context.getString(R.string.practice_fullscreen)).assertDoesNotExist()
                     withContext(Dispatchers.Main) {
                         controller.seekTo(30_000)
                         controller.setPlaybackSpeed(1.5f)
@@ -99,6 +103,45 @@ class PracticePlaybackSmokeTest {
                             controller.isPlaying && controller.currentPosition >= 1_000 && controller.videoSize.width > 0
                         }
                     }
+                    withContext(Dispatchers.Main) { controller.setPlaybackSpeed(1.5f) }
+                    val beforeFullscreen = withContext(Dispatchers.Main) { controller.currentPosition }
+                    var previousOrientation = 0
+                    scenario.onActivity { previousOrientation = it.requestedOrientation }
+                    compose.onNodeWithContentDescription(context.getString(R.string.practice_fullscreen)).performClick()
+                    waitFor("Fullscreen rotates and hides both system bars") {
+                        compose.waitForIdle()
+                        var immersive = false
+                        scenario.onActivity { activity ->
+                            val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                            immersive = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+                                insets?.isVisible(WindowInsetsCompat.Type.statusBars()) == false &&
+                                !insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+                        }
+                        immersive
+                    }
+                    waitFor("Video keeps playing in fullscreen at the selected speed") {
+                        withContext(Dispatchers.Main) {
+                            controller.isPlaying && controller.currentPosition > beforeFullscreen &&
+                                controller.playbackParameters.speed == 1.5f
+                        }
+                    }
+                    scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                    compose.onNodeWithContentDescription(context.getString(R.string.practice_fullscreen)).assertExists()
+                    waitFor("Leaving fullscreen restores the window and keeps playing") {
+                        var restored = false
+                        scenario.onActivity { activity ->
+                            val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                            restored = activity.requestedOrientation == previousOrientation &&
+                                insets?.isVisible(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()) == true
+                        }
+                        restored && withContext(Dispatchers.Main) {
+                            controller.isPlaying && controller.currentPosition > beforeFullscreen &&
+                                controller.playbackParameters.speed == 1.5f
+                        }
+                    }
+                    compose.onNodeWithContentDescription(context.getString(R.string.practice_fullscreen)).performClick()
+                    compose.onNodeWithContentDescription(context.getString(R.string.practice_exit_fullscreen)).performClick()
+                    compose.onNodeWithContentDescription(context.getString(R.string.practice_fullscreen)).assertExists()
                     back(context)
                     waitFor("Video pauses on exit") { withContext(Dispatchers.Main) { !controller.playWhenReady } }
                     click(context, R.string.practice_podcast)

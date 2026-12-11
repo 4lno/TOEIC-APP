@@ -1,8 +1,11 @@
 package com.luudev.vocalens.presentation.practice
 
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +26,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -140,47 +147,108 @@ fun PracticePlayerRoute(lesson: PracticeLesson, onBack: () -> Unit) {
         }
     }
 
-    val back = {
-        current?.takeIf { isVideo && it.currentMediaItem?.mediaId == lesson.id }?.pause()
-        onBack()
-    }
-    BackHandler(onBack = back)
     val activePlayer = current?.takeIf { opened && activeLessonId == lesson.id }
     val hasError = requestError || playerError
+    var fullscreen by rememberSaveable(lesson.id) { mutableStateOf(false) }
+    var fullscreenControlsVisible by remember { mutableStateOf(false) }
+    val back = {
+        if (fullscreen) {
+            fullscreen = false
+        } else {
+            current?.takeIf { isVideo && it.currentMediaItem?.mediaId == lesson.id }?.pause()
+            onBack()
+        }
+    }
+    BackHandler(onBack = back)
+    if (fullscreen) FullscreenWindow()
+
+    val retryPlayback: () -> Unit = {
+        playerError = false
+        requestError = false
+        if (activePlayer != null) activePlayer.prepare()
+        else if (controller == null) reconnect++ else retry++
+    }
     var speedMenu by remember { mutableStateOf(false) }
     var seekPreview by remember(lesson.id) { mutableStateOf<Float?>(null) }
+    val scrollState = rememberScrollState()
 
-    Column(Modifier.fillMaxSize().pondBackground().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = back) {
-                    AppIcon(AppGlyph.Back, KoiColors.Ink, description = stringResource(R.string.practice_player_back))
+    val screen = if (fullscreen) Modifier.fillMaxSize().background(Color.Black)
+        else Modifier.fillMaxSize().pondBackground().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(scrollState)
+    val content = if (fullscreen) Modifier.fillMaxSize() else Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(16.dp)
+    Column(screen, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(content, verticalArrangement = Arrangement.spacedBy(12.dp)) playerContent@{
+            if (!fullscreen) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = back) {
+                        AppIcon(AppGlyph.Back, KoiColors.Ink, description = stringResource(R.string.practice_player_back))
+                    }
+                    Text(lesson.title, style = MaterialTheme.typography.titleLarge, color = KoiColors.Ink)
                 }
-                Text(lesson.title, style = MaterialTheme.typography.titleLarge, color = KoiColors.Ink)
+                Text(lesson.category, style = MaterialTheme.typography.bodyMedium, color = KoiColors.DeepWater)
             }
-            Text(lesson.category, style = MaterialTheme.typography.bodyMedium, color = KoiColors.DeepWater)
             if (isVideo) {
-                AndroidView(
-                    factory = { PlayerView(it).apply { useController = false } },
-                    update = { it.player = activePlayer },
-                    onRelease = { it.player = null },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)
-                )
+                val videoFrame = if (fullscreen) Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.captionBar))
+                else Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                Box(videoFrame.background(Color.Black)) {
+                    AndroidView(
+                        factory = { viewContext ->
+                            PlayerView(viewContext).apply {
+                                useController = false
+                                setShowPreviousButton(false)
+                                setShowNextButton(false)
+                                setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
+                                    fullscreenControlsVisible = visibility == View.VISIBLE
+                                })
+                            }
+                        },
+                        update = { view ->
+                            view.player = activePlayer
+                            view.keepScreenOn = fullscreen && activePlayer != null && playing && !ended
+                            if (view.useController != fullscreen) {
+                                view.useController = fullscreen
+                                view.setShowBuffering(if (fullscreen) PlayerView.SHOW_BUFFERING_ALWAYS else PlayerView.SHOW_BUFFERING_NEVER)
+                                if (fullscreen) view.showController()
+                            }
+                        },
+                        onRelease = { it.player = null },
+                        modifier = Modifier.matchParentSize()
+                    )
+                    if (activePlayer != null && !hasError && (!fullscreen || fullscreenControlsVisible)) {
+                        FilledIconButton(
+                            onClick = { fullscreen = !fullscreen },
+                            modifier = Modifier.align(if (fullscreen) Alignment.TopEnd else Alignment.BottomEnd).padding(8.dp),
+                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.65f))
+                        ) {
+                            AppIcon(if (fullscreen) AppGlyph.Close else AppGlyph.Expand, Color.White,
+                                description = stringResource(if (fullscreen) R.string.practice_exit_fullscreen else R.string.practice_fullscreen))
+                        }
+                    }
+                    if (fullscreen && hasError) {
+                        Surface(Modifier.align(Alignment.Center).padding(16.dp), color = Color.Black.copy(alpha = 0.85f),
+                            contentColor = Color.White, shape = MaterialTheme.shapes.medium) {
+                            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stringResource(R.string.practice_player_error))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = retryPlayback) { Text(stringResource(R.string.practice_retry)) }
+                                    TextButton(onClick = back, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+                                        Text(stringResource(R.string.practice_exit_fullscreen))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
                 Image(painterResource(artwork(lesson.artworkKey)), contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)))
             }
+            if (fullscreen) return@playerContent
+
             if (hasError) {
                 Text(stringResource(R.string.practice_player_error), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = {
-                    playerError = false
-                    requestError = false
-                    if (activePlayer != null) activePlayer.prepare()
-                    else if (controller == null) reconnect++ else retry++
-                }) { Text(stringResource(R.string.practice_retry)) }
+                TextButton(onClick = retryPlayback) { Text(stringResource(R.string.practice_retry)) }
             } else if (!opened || buffering) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -227,6 +295,25 @@ fun PracticePlayerRoute(lesson: PracticeLesson, onBack: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FullscreenWindow() {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity) {
+        val window = activity.window
+        val insets = WindowCompat.getInsetsController(window, window.decorView)
+        val previousOrientation = activity.requestedOrientation
+        val previousBehavior = insets.systemBarsBehavior
+        insets.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insets.hide(WindowInsetsCompat.Type.systemBars())
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            activity.requestedOrientation = previousOrientation
+            insets.systemBarsBehavior = previousBehavior
+            insets.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 }

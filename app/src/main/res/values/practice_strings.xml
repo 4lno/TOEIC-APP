@@ -29,6 +29,8 @@
     <string name="practice_retry">Thử lại</string>
     <string name="practice_catalog_cached">Chưa tải được danh mục mới. Đang hiển thị các bài đã lưu.</string>
     <string name="practice_player_back">Về danh sách bài học</string>
+    <string name="practice_fullscreen">Toàn màn hình</string>
+    <string name="practice_exit_fullscreen">Thoát toàn màn hình</string>
     <string name="practice_player_error">Không phát được bài này. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="practice_play">Phát</string>
     <string name="practice_pause">Tạm dừng</string>
