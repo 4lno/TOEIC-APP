@@ -10,7 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.debounce
-import com.luudev.vocalens.domain.model.VocabularyCategory
+import com.luudev.vocalens.domain.model.StarterDeck
 import com.luudev.vocalens.domain.model.VocabularySort
 import com.luudev.vocalens.domain.model.VocabularyWord
 import com.luudev.vocalens.domain.usecase.DeleteVocabularyWord
@@ -27,9 +27,8 @@ import com.luudev.vocalens.domain.usecase.ObserveLibrarySync
 
 data class VocabularyUiState(
     val savedWords: List<VocabularyWord> = emptyList(),
-    val visibleWords: List<VocabularyWord> = emptyList(),
     val query: String = "",
-    val category: VocabularyCategory? = null,
+    val starterDeckId: String? = null,
     val sort: VocabularySort = VocabularySort.RecentlySaved,
     val pendingDeletion: VocabularyWord? = null,
     val storageError: Boolean = false,
@@ -38,6 +37,12 @@ data class VocabularyUiState(
     val lookupError: DictionaryError? = null,
     val savingWordId: String? = null,
     val librarySyncStatus: LibrarySyncStatus? = null
+)
+
+data class VocabularyBankUiState(
+    val starterDecks: List<StarterDeck>,
+    val selectedDeck: StarterDeck?,
+    val words: List<VocabularyWord>
 )
 
 @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -53,7 +58,7 @@ class VocabularyViewModel(
 ) : ViewModel() {
     var uiState by mutableStateOf(VocabularyUiState(
         query = savedStateHandle[QUERY] ?: "",
-        category = savedStateHandle.get<String>(CATEGORY)?.let { name -> VocabularyCategory.entries.find { it.name == name } },
+        starterDeckId = savedStateHandle[STARTER_DECK],
         sort = savedStateHandle.get<String>(SORT)?.let { name -> VocabularySort.entries.find { it.name == name } }
             ?: VocabularySort.RecentlySaved
     ))
@@ -88,11 +93,11 @@ class VocabularyViewModel(
         val sameOwner = savedStateHandle.get<String>(OWNER) == next
         if (!sameOwner) {
             savedStateHandle[QUERY] = ""
-            savedStateHandle[CATEGORY] = null
+            savedStateHandle[STARTER_DECK] = null
             savedStateHandle[SORT] = VocabularySort.RecentlySaved.name
         }
         savedStateHandle[OWNER] = next
-        uiState = if (sameOwner) uiState.copy(savedWords = emptyList(), visibleWords = emptyList(),
+        uiState = if (sameOwner) uiState.copy(savedWords = emptyList(),
             pendingDeletion = null, storageError = false, lookupResults = emptyList(),
             lookupLoading = false, lookupError = null, savingWordId = null, librarySyncStatus = null) else VocabularyUiState()
         if (next == null) return
@@ -111,7 +116,6 @@ class VocabularyViewModel(
                 getSavedVocabulary(next).collect { words ->
                     if (userId == next) {
                         uiState = uiState.copy(savedWords = words, storageError = false)
-                        updateVisibleWords()
                     }
                 }
             } catch (error: CancellationException) {
@@ -163,19 +167,19 @@ class VocabularyViewModel(
         }
     }
 
-    fun onCategorySelected(category: VocabularyCategory?) {
-        savedStateHandle[CATEGORY] = category?.name
-        uiState = uiState.copy(category = category)
-        updateVisibleWords()
+    fun onStarterDeckSelected(deckId: String?) {
+        savedStateHandle[STARTER_DECK] = deckId
+        uiState = uiState.copy(starterDeckId = deckId)
     }
 
     fun onSortSelected(sort: VocabularySort) {
         savedStateHandle[SORT] = sort.name
         uiState = uiState.copy(sort = sort)
-        updateVisibleWords()
     }
 
-    fun onDeleteRequested(word: VocabularyWord) { uiState = uiState.copy(pendingDeletion = word) }
+    fun onDeleteRequested(word: VocabularyWord) {
+        if (uiState.savedWords.any { it.id == word.id }) uiState = uiState.copy(pendingDeletion = word)
+    }
     fun onDeleteDismissed() { uiState = uiState.copy(pendingDeletion = null) }
 
     fun onDeleteConfirmed() {
@@ -194,14 +198,16 @@ class VocabularyViewModel(
         }
     }
 
-    private fun updateVisibleWords() {
-        uiState = uiState.copy(visibleWords = filterVocabulary(uiState.savedWords, "", uiState.category, uiState.sort))
+    fun vocabularyBank(starterDecks: List<StarterDeck>): VocabularyBankUiState {
+        val selected = starterDecks.find { it.id == uiState.starterDeckId }
+        val words = selected?.words ?: (uiState.savedWords + starterDecks.flatMap { it.words }).distinctBy { it.id }
+        return VocabularyBankUiState(starterDecks, selected, filterVocabulary(words, "", null, uiState.sort))
     }
 
     private companion object {
         const val OWNER = "vocabulary_owner"
         const val QUERY = "vocabulary_query"
-        const val CATEGORY = "vocabulary_category"
+        const val STARTER_DECK = "vocabulary_starter_deck"
         const val SORT = "vocabulary_sort"
     }
 }

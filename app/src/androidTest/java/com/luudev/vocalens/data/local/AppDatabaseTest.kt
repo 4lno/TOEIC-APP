@@ -4,17 +4,21 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.luudev.vocalens.data.local.database.LibrarySyncSchema
 import com.luudev.vocalens.data.local.database.VocabLensDatabase
 import com.luudev.vocalens.data.local.entity.*
 import com.luudev.vocalens.data.repository.*
 import com.luudev.vocalens.domain.model.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseTest {
@@ -144,6 +148,30 @@ class AppDatabaseTest {
         assertEquals(0, LocalLearningStatistics(db.statisticsDao(), db.studyDao()).observe("B").first().totalXp)
     }
 
+    @Test fun starterDeckReviewSavesWordAndProgressOnlyForTheLearner() = runBlocking {
+        val starter = word.copy(id = "starter-book")
+        val repository = LocalFlashcardRepositoryImpl(db)
+        val vocabulary = db.vocabularyDao()
+        repository.start("A", "starter", 1000)
+        val event = FlashcardReview("starter", starter.id, FlashcardRating.GOOD,
+            2000, 1000, 1000, completed = true, starterWord = starter)
+
+        assertTrue(vocabulary.observeWords("A").first().isEmpty())
+        mustFail { repository.review("A", event.copy(reviewedAt = 999)) }
+        assertTrue(vocabulary.observeWords("A").first().isEmpty())
+        repository.review("A", event)
+        repository.review("A", event)
+
+        assertEquals(starter.id, vocabulary.observeWords("A").first().single().vocabularyId)
+        assertEquals(1, db.studyDao().sessionReviewCount("A", "starter"))
+        assertEquals(1, db.statisticsDao().observeLibrary("A").first().mastered)
+        assertNotNull(vocabulary.reviewProgress("A", starter.id)?.nextReviewAt)
+        assertTrue(vocabulary.observeWords("B").first().isEmpty())
+        vocabulary.deleteWord("A", starter.id)
+        repository.review("A", event)
+        assertTrue(vocabulary.observeWords("A").first().isEmpty())
+    }
+
     @Test fun flashcardXpUsesPersistedSessionReviewsRegardlessOfRating() = runBlocking {
         save()
         LocalVocabularyRepositoryImpl(db.vocabularyDao()).saveWord("A", word.copy(id = "phone"))
@@ -163,6 +191,117 @@ class AppDatabaseTest {
         repository.review("A", first.copy(sessionId = "next", reviewedAt = 3500, completed = true))
         assertEquals(5, db.studyDao().session("A", "next")!!.earnedXp)
         assertEquals(15, LocalLearningStatistics(db.statisticsDao(), db.studyDao()).observe("A").first().totalXp)
+    }
+
+    @Test fun latestFlashcardRatingUpdatesMasteryAndSurvivesResavingTheWord() = runBlocking {
+        save("A"); save("B")
+        val flashcards = LocalFlashcardRepositoryImpl(db)
+        suspend fun rate(at: Long, rating: FlashcardRating) {
+            val id = "flash-$at"
+            flashcards.start("A", id, at - 1)
+            flashcards.review("A", FlashcardReview(id, "book", rating, at, 1, 1, completed = true))
+        }
+        suspend fun mastered(uid: String = "A") = db.statisticsDao().observeLibrary(uid).first().mastered
+
+        rate(1000, FlashcardRating.GOOD)
+        assertEquals(1, mastered())
+        assertEquals(0, mastered("B"))
+        val firstDeadline = requireNotNull(db.vocabularyDao().reviewProgress("A", "book")?.nextReviewAt)
+        assertEquals(listOf("book"), db.vocabularyDao().observeDueWords("A", firstDeadline + 1).first().map { it.vocabularyId })
+
+        rate(2000, FlashcardRating.HARD)
+        assertEquals(0, mastered())
+        val schedule = db.vocabularyDao().reviewProgress("A", "book")?.schedule
+        rate(3000, FlashcardRating.EASY)
+        assertEquals(1, mastered())
+        assertEquals(schedule, db.vocabularyDao().reviewProgress("A", "book")?.schedule)
+        db.vocabularyDao().deleteWord("A", "book")
+        save()
+        assertEquals(1, mastered())
+
+        rate(4000, FlashcardRating.AGAIN)
+        assertEquals(0, mastered())
+        db.vocabularyDao().deleteWord("A", "book")
+        save()
+        assertEquals(0, mastered())
+        db.openHelper.readableDatabase.query("SELECT learningStatus FROM user_vocabulary WHERE userId = 'A' AND vocabularyId = 'book'").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("LEARNING", it.getString(0))
+        }
+    }
+
+    @Test fun existingRatingsAreRestoredOnceAndQueuedForSync() = runBlocking {
+        save(); start()
+        db.studyDao().recordReview(review().copy(reviewMode = "SELF_RATED", rating = "GOOD", isCorrect = null))
+        db.vocabularyDao().applyLearningStatus("A", "book", "LEARNING")
+        LibrarySyncSchema.onOpen(db.openHelper.writableDatabase)
+        assertEquals(1, db.statisticsDao().observeLibrary("A").first().mastered)
+        val event = db.librarySyncDao().pending("A").single()
+        assertEquals("reviewStatuses", event.stream)
+        db.librarySyncDao().acknowledge("A", event.stream, event.documentId, event.parentId, event.sequence)
+        LibrarySyncSchema.onOpen(db.openHelper.writableDatabase)
+        assertTrue(db.librarySyncDao().pending("A").isEmpty())
+    }
+
+    @Test fun studyStatisticsDeduplicateDailyWordsAndTrackRatingsAndDueBoundaries() = runBlocking {
+        save("A"); save("B")
+        val vocabulary = db.vocabularyDao()
+        val study = db.studyDao()
+        val library = LocalVocabularyRepositoryImpl(vocabulary)
+        library.saveWord("A", word.copy(id = "cup", english = "Cup"))
+        library.saveWord("A", word.copy(id = "fish", english = "Fish"))
+        db.userDao().save("A", "An", 4, reminder = true, sound = true, now = 1)
+        val date = LocalDate.of(2026, 3, 8)
+        val today = StudyDay(date, ZoneId.of("America/New_York"))
+        val days = MutableStateFlow(today)
+        val repository = LocalStudyStatisticsRepositoryImpl(db.userDao(), study, vocabulary, days)
+        suspend fun rate(at: Long, rating: FlashcardRating, duration: Long, uid: String = "A", wordId: String = "book") {
+            val id = "flash-$at"
+            start(uid, id, at)
+            study.recordReview(VocabularyReviewEntity(uid, id, id, wordId, "SELF_RATED", rating.name, reviewedAt = at + 1))
+            study.finish(uid, id, "COMPLETED", at + duration, duration, 5)
+        }
+
+        rate(today.startOf(date.minusDays(30)), FlashcardRating.EASY, 1000)
+        rate(today.startOf(date.minusDays(7)), FlashcardRating.HARD, 1000)
+        rate(today.startsAt - 120_000, FlashcardRating.GOOD, 60_000)
+        rate(today.startsAt, FlashcardRating.AGAIN, 60_000)
+        rate(today.startsAt + 120_000, FlashcardRating.HARD, 40_000)
+        rate(today.startsAt + 240_000, FlashcardRating.EASY, 90_000, wordId = "cup")
+        rate(today.startsAt, FlashcardRating.EASY, 60_000, uid = "B")
+        val lesson = LessonEntity("lesson-stats", "Lesson", mediaType = "VIDEO", mediaUrl = "https://example.com/lesson.mp4",
+            durationSeconds = 300, difficulty = "EASY", publishedAt = 1, updatedAt = 1)
+        db.lessonDao().saveLesson(lesson)
+        val lessonStart = today.startsAt + 360_000
+        study.start(StudySessionEntity("A", "lesson-session", lessonId = lesson.lessonId, sessionType = "LESSON", startedAt = lessonStart))
+        study.finish("A", "lesson-session", "COMPLETED", lessonStart + 300_000, 300_000, 0)
+
+        vocabulary.saveReviewSchedule("A", "book", today.startsAt - 1, 1, today.startsAt - 120_000)
+        vocabulary.saveReviewSchedule("A", "cup", today.startsAt, 1, today.startsAt - 120_000)
+        vocabulary.saveReviewSchedule("A", "fish", today.endsAt, 1, today.startsAt)
+        vocabulary.saveReviewSchedule("B", "book", today.startsAt, 1, today.startsAt - 120_000)
+
+        val report = repository.observeStatistics("A").first()
+        assertEquals(4, report.targetWords)
+        assertEquals(2, report.reviewedToday)
+        assertEquals(2, report.remainingWords)
+        assertEquals(0.5f, report.progress, 0.001f)
+        assertEquals(2, report.streakDays)
+        assertEquals(3, report.flashcardMinutesToday)
+        assertEquals(30, report.totalXp)
+        assertEquals(2, report.dueWords)
+        assertEquals(1, report.overdueWords)
+        assertEquals(30, report.days.size)
+        assertEquals(mapOf(FlashcardRating.AGAIN to 1, FlashcardRating.HARD to 1, FlashcardRating.EASY to 1), report.days.last().ratings)
+        assertEquals(1, report.days.takeLast(7).sumOf { it.ratings[FlashcardRating.HARD] ?: 0 })
+        assertEquals(2, report.days.sumOf { it.ratings[FlashcardRating.HARD] ?: 0 })
+        assertEquals(1, report.days.sumOf { it.ratings[FlashcardRating.EASY] ?: 0 })
+
+        days.value = StudyDay(date.plusDays(1), today.zone)
+        val tomorrow = repository.observeStatistics("A").first()
+        assertEquals(0, tomorrow.reviewedToday)
+        assertEquals(3, tomorrow.dueWords)
+        assertEquals(2, tomorrow.overdueWords)
     }
 
     @Test fun flashcardInvalidCompletionRollsBackReviewAndInterruptedSessionCanRestart() = runBlocking {

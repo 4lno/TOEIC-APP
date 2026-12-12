@@ -11,6 +11,7 @@ class LocalDashboardRepositoryImpl(private val userDao: UserDao, private val sta
         val profile = UserProfile(fullName = user?.fullName.orEmpty(), email = user?.email.orEmpty())
         Dashboard(profile.shortName, profile.initials, stats.streak, stats.reviewedToday,
             user?.dailyGoal ?: 25, stats.todayMinutes, stats.pending, stats.courseProgress,
-            stats.recentMinutes, stats.todayXp, stats.continuedLessonTitle, stats.hasRecentActivity)
+            stats.recentMinutes, stats.todayXp, stats.continuedLessonTitle, stats.hasRecentActivity,
+            studiedDaysThisWeek = stats.studiedDaysThisWeek)
     }
 }

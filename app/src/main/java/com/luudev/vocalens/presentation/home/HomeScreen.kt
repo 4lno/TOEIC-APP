@@ -30,9 +30,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
@@ -45,6 +47,7 @@ import com.luudev.vocalens.presentation.components.KoiFeatureArtwork
 import com.luudev.vocalens.R
 import com.luudev.vocalens.domain.model.Dashboard
 import com.luudev.vocalens.presentation.theme.VocaLensTheme
+import java.time.DayOfWeek
 import kotlin.math.roundToInt
 import kotlin.math.cos
 import kotlin.math.sin
@@ -68,7 +71,7 @@ fun HomeScreen(uiState: HomeUiState, onAction: (HomeAction) -> Unit,
             item { HomeHeader(dashboard, onAction) }
             if (uiState.storageError) item { Text(stringResource(R.string.local_storage_error), color = MaterialTheme.colorScheme.error) }
             item { PondBanner() }
-            item { StreakCard(dashboard.streakDays) }
+            item { StreakCard(dashboard.streakDays, dashboard.studiedDaysThisWeek) }
             item {
                 OutlinedButton(onClick = { onAction(HomeAction.Ranking) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.ranking_title))
@@ -192,8 +195,9 @@ private fun HomeHeader(dashboard: Dashboard, onAction: (HomeAction) -> Unit) {
 }
 
 @Composable
-private fun StreakCard(days: Int) {
+private fun StreakCard(days: Int, studiedDaysThisWeek: Set<DayOfWeek>) {
     val description = stringResource(R.string.home_streak_accessibility, days)
+    val weekdayLabels = stringArrayResource(R.array.home_streak_weekdays)
     Column(Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp),
         spotColor = Blue.copy(alpha = 0.2f)).clip(RoundedCornerShape(22.dp))
         .pondBackground(prominent = true)
@@ -217,8 +221,20 @@ private fun StreakCard(days: Int) {
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            repeat(7) { index ->
-                StreakDayLeaf(completed = index < days.coerceIn(0, 7))
+            DayOfWeek.values().forEach { weekday ->
+                val completed = weekday in studiedDaysThisWeek
+                val status = stringResource(
+                    if (completed) R.string.home_streak_day_studied else R.string.home_streak_day_not_studied
+                )
+                Column(
+                    modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = status },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    StreakDayLeaf(completed)
+                    Spacer(Modifier.height(4.dp))
+                    Text(weekdayLabels[weekday.value - 1], color = KoiColors.SoftWater,
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -253,8 +269,6 @@ private fun StreakDayLeaf(completed: Boolean) {
         }
         if (completed) AppIcon(AppGlyph.Check, KoiColors.Surface,
             Modifier.offset(y = 1.dp).size(14.dp))
-        else Text(stringResource(R.string.home_sunday), color = KoiColors.SoftWater,
-            fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(y = 1.dp))
     }
 }
 

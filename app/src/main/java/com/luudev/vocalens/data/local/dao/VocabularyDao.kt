@@ -5,6 +5,8 @@ import com.luudev.vocalens.data.local.entity.*
 import com.luudev.vocalens.domain.model.FlashcardSchedule
 import kotlinx.coroutines.flow.Flow
 
+data class DueWordCounts(val due: Int, val overdue: Int)
+
 data class VocabularyReviewProgress(
     val savedAt: Long,
     val lastReviewedAt: Long?,
@@ -30,6 +32,9 @@ abstract class VocabularyDao {
         WHERE uv.userId = :userId AND uv.nextReviewAt < :before
         ORDER BY uv.nextReviewAt, uv.vocabularyId""")
     abstract fun observeDueWords(userId: String, before: Long): Flow<List<VocabularyEntity>>
+    @Query("""SELECT COUNT(*) AS due, COALESCE(SUM(nextReviewAt < :today), 0) AS overdue FROM user_vocabulary
+        WHERE userId = :userId AND nextReviewAt < :tomorrow""")
+    abstract fun observeDueCounts(userId: String, today: Long, tomorrow: Long): Flow<DueWordCounts>
     @Query("""SELECT savedAt, lastReviewedAt, nextReviewAt, reviewIntervalDays, scheduleReviewedAt FROM user_vocabulary
         WHERE userId = :userId AND vocabularyId = :wordId""")
     abstract suspend fun reviewProgress(userId: String, wordId: String): VocabularyReviewProgress?
@@ -53,16 +58,24 @@ abstract class VocabularyDao {
     protected abstract suspend fun correctCount(uid: String, id: String): Int
     @Query("SELECT MAX(reviewedAt) FROM vocabulary_reviews WHERE userId = :uid AND vocabularyId = :id")
     protected abstract suspend fun lastReviewed(uid: String, id: String): Long?
+    @Query("""SELECT $REVIEW_STATUS_SQL FROM vocabulary_reviews WHERE userId = :uid AND vocabularyId = :id
+        AND $LATEST_SELF_RATING_SQL""")
+    protected abstract suspend fun lastLearningStatus(uid: String, id: String): String?
+    @Query("""UPDATE user_vocabulary SET learningStatus = :status
+        WHERE userId = :uid AND vocabularyId = :id AND learningStatus != :status""")
+    abstract suspend fun applyLearningStatus(uid: String, id: String, status: String)
     @Transaction
     open suspend fun saveWord(userId: String, word: VocabularyEntity, now: Long) {
         require(userId.isNotBlank() && word.vocabularyId.isNotBlank() && word.english.isNotBlank() && word.meaningVi.isNotBlank())
         val existing = content(word.vocabularyId)
         require(existing == null || (existing.english == word.english && existing.phonetic == word.phonetic &&
-            existing.meaningVi == word.meaningVi && existing.categoryCode == word.categoryCode)) { "Use a new ID for different vocabulary content" }
+            existing.meaningVi == word.meaningVi && (existing.categoryCode ?: "Objects") == (word.categoryCode ?: "Objects"))) {
+            "Use a new ID for different vocabulary content"
+        }
         insertContent(word)
         val last = lastReviewed(userId, word.vocabularyId)
         insertSaved(UserVocabularyEntity(userId, word.vocabularyId,
-            learningStatus = if (last == null) "NEW" else "LEARNING", savedAt = now,
+            learningStatus = lastLearningStatus(userId, word.vocabularyId) ?: if (last == null) "NEW" else "LEARNING", savedAt = now,
             lastReviewedAt = last, reviewCount = reviewCount(userId, word.vocabularyId),
             correctCount = correctCount(userId, word.vocabularyId), updatedAt = now))
     }

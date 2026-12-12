@@ -13,7 +13,7 @@ import com.luudev.vocalens.domain.usecase.GetProfile
 import com.luudev.vocalens.domain.usecase.ProfileValidation
 import com.luudev.vocalens.domain.usecase.SaveProfile
 
-enum class ProfileDialog { EditInfo, EditGoal, Statistics, Settings, ReminderInfo, Logout }
+enum class ProfileDialog { EditInfo, EditGoal, Settings, ReminderInfo, Logout }
 
 data class ProfileUiState(
     val profile: UserProfile = UserProfile(),

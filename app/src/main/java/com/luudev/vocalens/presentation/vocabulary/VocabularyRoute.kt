@@ -35,12 +35,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.luudev.vocalens.R
+import com.luudev.vocalens.domain.model.StarterDeck
 import java.util.Locale
 
 /** Owns device speech and lifecycle; form and list state remain in the ViewModel. */
 @Composable
 fun VocabularyRoute(viewModel: VocabularyViewModel, collectionViewModel: CollectionViewModel,
     onStartFlashcards: () -> Unit,
+    starterDecks: List<StarterDeck>, onReviewStarterDeck: (String) -> Unit,
     soundEnabled: Boolean = true, onBackClick: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -127,15 +129,17 @@ fun VocabularyRoute(viewModel: VocabularyViewModel, collectionViewModel: Collect
                 }
             }
             if (collectionsSelected) CollectionsScreen(collectionViewModel.uiState, collectionViewModel::onEvent,
-                onBack = { collectionsSelected = false }, modifier = Modifier.weight(1f))
+                onBack = { collectionsSelected = false }, modifier = Modifier.weight(1f),
+                starterDecks = starterDecks, onReviewStarterDeck = onReviewStarterDeck)
             else VocabularyScreen(
                 modifier = Modifier.weight(1f),
                 uiState = viewModel.uiState,
+                vocabularyBank = viewModel.vocabularyBank(starterDecks),
                 onBackClick = onBackClick,
                 onQueryChange = viewModel::onQueryChange,
                 onLookup = viewModel::onLookup,
                 onSaveLookupWord = viewModel::onSaveLookupWord,
-                onCategorySelected = viewModel::onCategorySelected,
+                onStarterDeckSelected = viewModel::onStarterDeckSelected,
                 onSortSelected = viewModel::onSortSelected,
                 onSpeakWord = { word ->
                     when {
@@ -158,7 +162,8 @@ fun VocabularyRoute(viewModel: VocabularyViewModel, collectionViewModel: Collect
                 onDeleteRequested = viewModel::onDeleteRequested,
                 onDeleteConfirmed = viewModel::onDeleteConfirmed,
                 onDeleteDismissed = viewModel::onDeleteDismissed,
-                onStartReview = onStartFlashcards
+                onStartReview = onStartFlashcards,
+                onReviewStarterDeck = onReviewStarterDeck
             )
         }
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(16.dp))

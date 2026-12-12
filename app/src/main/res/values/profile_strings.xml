@@ -36,6 +36,5 @@
     <string name="profile_sound">Âm thanh phát âm</string>
     <string name="profile_language">Ngôn ngữ: Tiếng Việt</string>
     <string name="profile_privacy">Hồ sơ và tùy chọn được lưu cục bộ trên thiết bị, chưa đồng bộ với tài khoản trực tuyến.</string>
-    <string name="profile_stats_body">%1$d từ đã thuộc\n%2$d ngày học liên tiếp\n%3$s XP tích lũy\nHôm nay đã ôn: %4$d / %5$d từ</string>
     <string name="profile_sound_disabled">Âm thanh đang tắt trong phần Cài đặt.</string>
 </resources>

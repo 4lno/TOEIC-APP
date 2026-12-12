@@ -6,6 +6,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
+import com.luudev.vocalens.data.local.dao.VocabularyReviewStatus
 import com.luudev.vocalens.data.local.database.VocabLensDatabase
 import com.luudev.vocalens.data.local.entity.*
 import com.luudev.vocalens.data.sync.LibrarySyncScheduler
@@ -43,8 +44,9 @@ class FirebaseLibrarySyncRepository(
         seedExisting(userId)
         push(userId)
         for (kind in listOf("vocabulary", "collections", "items")) pull(userId, kind)
-        pushReviewSchedules(userId)
+        pushReviewProgress(userId)
         pull(userId, REVIEW_SCHEDULES)
+        pull(userId, REVIEW_STATUSES)
         database.withTransaction {
             val control = dao.cursor(userId, "control") ?: LibrarySyncCursor(userId, "control")
             dao.saveCursor(control.copy(error = null))
@@ -85,7 +87,7 @@ class FirebaseLibrarySyncRepository(
     private suspend fun push(uid: String) {
         while (true) {
             ensureOwner(uid)
-            val pending = dao.pending(uid, reviewSchedules = false)
+            val pending = dao.pending(uid, reviewProgress = false)
             if (pending.isEmpty()) return
             val batch = firestore.batch()
             for (event in pending) {
@@ -105,26 +107,68 @@ class FirebaseLibrarySyncRepository(
         }
     }
 
-    private suspend fun pushReviewSchedules(uid: String) {
+    private suspend fun pushReviewProgress(uid: String) {
         while (true) {
             ensureOwner(uid)
-            val pending = dao.pending(uid, reviewSchedules = true)
+            val pending = dao.pending(uid, reviewProgress = true)
             if (pending.isEmpty()) return
             for (event in pending) {
-                val id = event.documentId
-                // A concurrent local save must publish the word before its schedule.
-                if (dao.dirty(uid, "vocabulary", id)) return
-                val progress = vocabulary.reviewProgress(uid, id)
-                val schedule = progress?.schedule
-                val winner = if (progress != null && schedule != null) {
-                    commitReviewSchedule(uid, id, progress.savedAt, schedule)
-                } else null
-                importing(uid) {
-                    if (winner != null && progress != null) applyReviewSchedule(uid, id, progress.savedAt, winner)
-                    dao.acknowledge(uid, REVIEW_SCHEDULES, id, event.parentId, event.sequence)
+                // A concurrent local save must publish the word before its review progress.
+                if (dao.dirty(uid, "vocabulary", event.documentId)) return
+                if (event.stream == REVIEW_STATUSES) {
+                    pushReviewStatus(uid, event)
+                } else {
+                    pushReviewSchedule(uid, event)
                 }
             }
         }
+    }
+
+    private suspend fun pushReviewSchedule(uid: String, event: LibrarySyncEntity) {
+        val id = event.documentId
+        val progress = vocabulary.reviewProgress(uid, id)
+        val schedule = progress?.schedule
+        val winner = if (progress != null && schedule != null) {
+            commitReviewSchedule(uid, id, progress.savedAt, schedule)
+        } else null
+        importing(uid) {
+            if (winner != null && progress != null) applyReviewSchedule(uid, id, progress.savedAt, winner)
+            dao.acknowledge(uid, event.stream, id, event.parentId, event.sequence)
+        }
+    }
+
+    private suspend fun pushReviewStatus(uid: String, event: LibrarySyncEntity) {
+        val id = event.documentId
+        val local = database.studyDao().latestReviewStatus(uid, id)
+        val winner = local?.let { commitReviewStatus(uid, id, it) }
+        importing(uid) {
+            if (winner != null) applyReviewStatus(uid, id, winner)
+            dao.acknowledge(uid, event.stream, id, event.parentId, event.sequence)
+        }
+    }
+
+    private suspend fun commitReviewStatus(uid: String, id: String, local: VocabularyReviewStatus): VocabularyReviewStatus {
+        val ref = stream(uid, REVIEW_STATUSES).document(id)
+        return firestore.runTransaction { transaction ->
+            ensureOwner(uid)
+            val remote = transaction.get(ref).data?.let(::decodeReviewStatus)
+            if (remote != null && !local.supersedes(remote)) return@runTransaction remote
+            transaction.set(ref, mapOf(
+                "wordId" to id, "reviewedAt" to local.reviewedAt, "learningStatus" to local.learningStatus,
+                "serverUpdatedAt" to FieldValue.serverTimestamp()
+            ))
+            local
+        }.await()
+    }
+
+    private fun decodeReviewStatus(data: Map<String, Any?>) = VocabularyReviewStatus(
+        reviewedAt = (data.getValue("reviewedAt") as Number).toLong(),
+        learningStatus = data.getValue("learningStatus") as String
+    )
+
+    private suspend fun applyReviewStatus(uid: String, id: String, remote: VocabularyReviewStatus) {
+        val local = database.studyDao().latestReviewStatus(uid, id)
+        if (local == null || !local.supersedes(remote)) vocabulary.applyLearningStatus(uid, id, remote.learningStatus)
     }
 
     private suspend fun commitReviewSchedule(
@@ -200,6 +244,7 @@ class FirebaseLibrarySyncRepository(
 
     private suspend fun pull(uid: String, kind: String) {
         val cursor = dao.cursor(uid, kind)
+        val restoreStatuses = kind == "vocabulary" && dao.cursor(uid, REVIEW_STATUSES) != null
         // Inclusive timestamp replays the boundary so equal server timestamps cannot be skipped.
         var query: Query = stream(uid, kind).orderBy("serverUpdatedAt").limit(100)
         if (cursor != null) query = query.whereGreaterThanOrEqualTo("serverUpdatedAt", Timestamp(cursor.seconds, cursor.nanos))
@@ -212,6 +257,10 @@ class FirebaseLibrarySyncRepository(
             for (document in page.documents) {
                 val data = document.data ?: continue
                 val timestamp = document.getTimestamp("serverUpdatedAt") ?: error("Missing library timestamp")
+                // A re-saved word can have a status older than the incremental status cursor.
+                val restoredStatus = if (restoreStatuses && data["deleted"] == false) {
+                    stream(uid, REVIEW_STATUSES).document(document.id).get(Source.SERVER).await().data?.let(::decodeReviewStatus)
+                } else null
                 // Fetch parents only for an item whose parents are absent locally (concurrent device edits).
                 if (kind == "items" && data["deleted"] == false) ensureParents(uid, data)
                 if (kind == REVIEW_SCHEDULES && data["deleted"] == false) {
@@ -223,6 +272,7 @@ class FirebaseLibrarySyncRepository(
                 }
                 importing(uid) {
                     apply(uid, kind, data)
+                    if (restoredStatus != null) applyReviewStatus(uid, document.id, restoredStatus)
                     dao.saveCursor(LibrarySyncCursor(uid, kind, timestamp.seconds, timestamp.nanoseconds))
                 }
             }
@@ -261,16 +311,16 @@ class FirebaseLibrarySyncRepository(
             if (data["deleted"] == false) applyReviewSchedule(uid, id, time("wordSavedAt"), decodeReviewSchedule(data))
             return
         }
+        if (kind == REVIEW_STATUSES) {
+            applyReviewStatus(uid, id, decodeReviewStatus(data))
+            return
+        }
         if (dao.dirty(uid, kind, id, parent)) return
         val deleted = data["deleted"] == true
         when (kind) {
             "vocabulary" -> if (deleted) database.vocabularyDao().deleteWord(uid, id) else {
-                // Legacy Room rows may have no category; their domain category is Objects.
-                val existing = vocabulary.content(id)
-                val category = if (existing != null && existing.categoryCode == null && text("category") == "Objects")
-                    null else text("category")
                 vocabulary.saveWord(uid, VocabularyEntity(id, text("english"), text("phonetic"), text("meaning"),
-                    data["partOfSpeech"] as? String, data["exampleSentence"] as? String, category, time("createdAt")), time("savedAt"))
+                    data["partOfSpeech"] as? String, data["exampleSentence"] as? String, text("category"), time("createdAt")), time("savedAt"))
                 vocabulary.applyRemoteSavedAt(uid, id, time("savedAt"))
             }
             "collections" -> if (deleted) database.collectionDao().delete(uid, id) else {
@@ -286,6 +336,7 @@ class FirebaseLibrarySyncRepository(
 
     private companion object {
         const val REVIEW_SCHEDULES = "reviewSchedules"
+        const val REVIEW_STATUSES = "reviewStatuses"
         val lock = Mutex()
     }
 }

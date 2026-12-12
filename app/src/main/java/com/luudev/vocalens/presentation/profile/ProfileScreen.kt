@@ -54,6 +54,7 @@ fun ProfileScreen(
     onSaveGoal: () -> Unit,
     onReminderChanged: (Boolean) -> Unit,
     onSoundChanged: (Boolean) -> Unit,
+    onOpenStatistics: () -> Unit,
     onLogoutConfirmed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -65,9 +66,11 @@ fun ProfileScreen(
         item {
             Column(Modifier.padding(horizontal = 18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.profile_goal_title), color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.profile_goal_title), color = Ink, fontSize = 18.sp,
+                        lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     TextButton(onClick = { onOpenDialog(ProfileDialog.EditGoal) }, contentPadding = PaddingValues(0.dp)) {
-                        Text(stringResource(R.string.profile_edit), color = Blue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.profile_edit), color = Blue,
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 GoalCard(profile)
@@ -85,7 +88,7 @@ fun ProfileScreen(
                         HorizontalDivider(color = Outline.copy(alpha = 0.65f))
                         ProfileRow(AppGlyph.Chart, Color(0xFF00AB9D), Color(0xFFCFFAF1),
                             stringResource(R.string.profile_stats), stringResource(R.string.profile_stats_caption),
-                            onClick = { onOpenDialog(ProfileDialog.Statistics) })
+                            onClick = onOpenStatistics)
                         HorizontalDivider(color = Outline.copy(alpha = 0.65f))
                         ProfileRow(AppGlyph.Bell, Color(0xFFEA9200), Color(0xFFFFF3C5),
                             stringResource(R.string.profile_reminder),
@@ -119,7 +122,7 @@ fun ProfileScreen(
             }
         }
         item {
-            Text(stringResource(R.string.profile_version), color = Muted, fontSize = 9.sp,
+            Text(stringResource(R.string.profile_version), color = Muted, style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp))
         }
     }
@@ -143,7 +146,7 @@ private fun ProfileHero(profile: UserProfile, onOpenDialog: (ProfileDialog) -> U
                     modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).scale(1.22f)
                 )
                 Spacer(Modifier.width(9.dp))
-                Text(stringResource(R.string.welcome_brand), color = Color.White, fontSize = 18.sp,
+                Text(stringResource(R.string.welcome_brand), color = Color.White, fontSize = 20.sp, lineHeight = 26.sp,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Surface(onClick = { onOpenDialog(ProfileDialog.Settings) }, shape = RoundedCornerShape(13.dp),
                     color = Color.White.copy(alpha = 0.14f), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
@@ -157,7 +160,7 @@ private fun ProfileHero(profile: UserProfile, onOpenDialog: (ProfileDialog) -> U
             Surface(onClick = { onOpenDialog(ProfileDialog.EditInfo) }, shape = androidx.compose.foundation.shape.CircleShape,
                 modifier = Modifier.size(80.dp), color = Color.White) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(profile.initials, color = Blue, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(profile.initials, color = Blue, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
                     Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(22.dp)
                         .background(Color(0xFF11B5A8), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
                         AppIcon(AppGlyph.Edit, Color.White, Modifier.size(13.dp), stringResource(R.string.profile_edit_avatar))
@@ -165,15 +168,18 @@ private fun ProfileHero(profile: UserProfile, onOpenDialog: (ProfileDialog) -> U
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(profile.fullName, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+            Text(profile.fullName, color = Color.White, fontSize = 26.sp, lineHeight = 32.sp,
+                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(5.dp))
-            Text(profile.email, color = KoiColors.SoftWater, fontSize = 10.sp, textAlign = TextAlign.Center)
+            Text(profile.email, color = KoiColors.SoftWater, style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center)
             Spacer(Modifier.height(10.dp))
             Row(Modifier.background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
                 .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(AppGlyph.Flame, Color(0xFFBFFAF3), Modifier.size(13.dp))
                 Spacer(Modifier.width(5.dp))
-                Text(stringResource(R.string.profile_active_learner), color = Color.White, fontSize = 8.sp)
+                Text(stringResource(R.string.profile_active_learner), color = Color.White,
+                    style = MaterialTheme.typography.labelMedium)
             }
         }
         Surface(Modifier.padding(horizontal = 18.dp).offset(y = (-20).dp).fillMaxWidth()
@@ -192,10 +198,11 @@ private fun ProfileHero(profile: UserProfile, onOpenDialog: (ProfileDialog) -> U
 
 @Composable
 private fun StatColumn(value: String, label: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = Blue, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    Column(modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = Blue, style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text(label, color = Muted, fontSize = 8.sp)
+        Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 
@@ -206,9 +213,10 @@ private fun GoalCard(profile: UserProfile) {
             ProfileIcon(AppGlyph.Target, Blue, KoiColors.SoftWater)
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.profile_daily_goal, profile.dailyGoal), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.profile_daily_goal, profile.dailyGoal), color = Ink,
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.profile_today_words, profile.wordsToday), color = Muted, fontSize = 8.sp)
+                Text(stringResource(R.string.profile_today_words, profile.wordsToday), color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(progress = { profile.dailyProgress }, modifier = Modifier.fillMaxWidth().height(5.dp),
                     color = KoiColors.Primary, trackColor = KoiColors.SoftWater, strokeCap = StrokeCap.Round,
@@ -216,14 +224,15 @@ private fun GoalCard(profile: UserProfile) {
             }
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.home_percent, (profile.dailyProgress * 100).roundToInt()), color = Blue,
-                fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
 private fun SectionLabel(label: String) {
-    Text(label, color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+    Text(label, color = Muted, style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
 }
 
 @Composable
@@ -241,10 +250,11 @@ private fun ProfileRow(glyph: AppGlyph, tint: Color, background: Color, title: S
             ProfileIcon(glyph, tint, background)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = titleColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = titleColor, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
-                Text(subtitle, color = Muted, fontSize = 8.sp)
+                Text(subtitle, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
+            Spacer(Modifier.width(6.dp))
             if (trailing != null) trailing() else AppIcon(AppGlyph.Chevron, Muted, Modifier.size(18.dp))
         }
     }
@@ -257,7 +267,6 @@ private fun ProfileDialogContent(dialog: ProfileDialog, state: ProfileUiState, o
     val title = stringResource(when (dialog) {
         ProfileDialog.EditInfo -> R.string.profile_edit_info
         ProfileDialog.EditGoal -> R.string.profile_goal_title
-        ProfileDialog.Statistics -> R.string.profile_stats
         ProfileDialog.Settings -> R.string.profile_settings
         ProfileDialog.ReminderInfo -> R.string.profile_reminder
         ProfileDialog.Logout -> R.string.profile_logout
@@ -288,9 +297,6 @@ private fun ProfileDialogContent(dialog: ProfileDialog, state: ProfileUiState, o
                         }
                         if (state.validation.invalidGoal) Text(stringResource(R.string.profile_goal_error), color = MaterialTheme.colorScheme.error)
                     }
-                    ProfileDialog.Statistics -> Text(stringResource(R.string.profile_stats_body,
-                        state.profile.wordsLearned, state.profile.streakDays, formatNumber(state.profile.totalXp),
-                        state.profile.wordsToday, state.profile.dailyGoal))
                     ProfileDialog.Settings -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.profile_sound), modifier = Modifier.weight(1f))
@@ -325,6 +331,6 @@ private fun formatNumber(value: Int) = NumberFormat.getIntegerInstance(Locale.fo
 @Composable
 private fun ProfileScreenPreview() {
     VocaLensTheme(darkTheme = false, dynamicColor = false) {
-        ProfileScreen(ProfileUiState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        ProfileScreen(ProfileUiState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

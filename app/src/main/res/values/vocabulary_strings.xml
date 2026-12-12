@@ -8,10 +8,6 @@
     <string name="vocabulary_search">Tra cứu từ vựng tiếng Anh…</string>
     <string name="vocabulary_clear_search">Xóa nội dung tìm kiếm</string>
     <string name="vocabulary_all">Tất cả</string>
-    <string name="vocabulary_objects">Đồ dùng</string>
-    <string name="vocabulary_technology">Công nghệ</string>
-    <string name="vocabulary_travel">Du lịch</string>
-    <string name="vocabulary_saved_count">%1$d từ đã lưu</string>
     <string name="vocabulary_review">Ôn tập</string>
     <string name="vocabulary_pronounce">Phát âm %1$s</string>
     <string name="vocabulary_delete">Xóa %1$s</string>

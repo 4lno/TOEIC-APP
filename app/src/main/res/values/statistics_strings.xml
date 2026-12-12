@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="statistics_goal_complete">Đã hoàn thành mục tiêu hôm nay</string>
+    <string name="statistics_due_title">Từ đến hạn</string>
+    <string name="statistics_due_count">%1$d từ cần ôn</string>
+    <string name="statistics_overdue_count">Trong đó %1$d từ quá hạn</string>
+    <string name="statistics_review_now">Ôn ngay</string>
+    <string name="statistics_overview">Chỉ số tổng quan</string>
+    <string name="statistics_flashcard_minutes">Phút ôn flashcard hôm nay</string>
+    <string name="statistics_activity">Hoạt động ôn tập</string>
+    <string name="statistics_period">%1$d ngày</string>
+    <string name="statistics_words_per_day">Số từ khác nhau đã ôn mỗi ngày</string>
+    <string name="statistics_chart_day">Ngày %1$s, %2$d từ đã ôn</string>
+    <string name="statistics_no_reviews">Chưa có lượt ôn trong khoảng này.</string>
+    <string name="statistics_rating_period">Số lượt tự đánh giá trong %1$d ngày</string>
+    <string name="statistics_rating_count">%1$d lượt</string>
+</resources>
