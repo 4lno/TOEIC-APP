@@ -1,5 +1,7 @@
 package com.luudev.vocalens.domain.model
 
+import java.time.DayOfWeek
+
 data class Dashboard(
     val learnerName: String = "",
     val initials: String = "VL",
@@ -12,7 +14,8 @@ data class Dashboard(
     val recentActivityMinutes: Int = 0,
     val earnedXp: Int = 0,
     val continuedLessonTitle: String? = null,
-    val hasRecentActivity: Boolean = false
+    val hasRecentActivity: Boolean = false,
+    val studiedDaysThisWeek: Set<DayOfWeek> = emptySet()
 ) {
     val dailyProgress: Float
         get() = if (targetWords > 0) (completedWords.toFloat() / targetWords).coerceIn(0f, 1f) else 0f

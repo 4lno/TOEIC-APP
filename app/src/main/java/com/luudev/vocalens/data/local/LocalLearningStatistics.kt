@@ -2,13 +2,16 @@ package com.luudev.vocalens.data.local
 
 import com.luudev.vocalens.data.local.dao.*
 import com.luudev.vocalens.data.local.entity.StudySessionEntity
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters.previousOrSame
 import kotlinx.coroutines.flow.combine
 
 data class LearningStatistics(
     val mastered: Int, val pending: Int, val reviewedToday: Int, val streak: Int,
     val totalXp: Int, val todayXp: Int, val todayMinutes: Int,
     val recentMinutes: Int, val hasRecentActivity: Boolean,
-    val courseProgress: Float, val continuedLessonTitle: String?
+    val courseProgress: Float, val continuedLessonTitle: String?,
+    val studiedDaysThisWeek: Set<DayOfWeek>
 )
 
 class LocalLearningStatistics(private val statistics: StatisticsDao, private val study: StudyDao) {
@@ -20,7 +23,7 @@ class LocalLearningStatistics(private val statistics: StatisticsDao, private val
                 .map { it.vocabularyId }.distinct().count(),
             activity.streakDays, activity.totalXp, activity.todayXp, activity.todayMinutes,
             activity.recentMinutes, activity.hasRecentActivity,
-            courses.progress.coerceIn(0f, 1f), courses.continuedLessonTitle)
+            courses.progress.coerceIn(0f, 1f), courses.continuedLessonTitle, activity.studiedDaysThisWeek)
     }
 }
 
@@ -31,7 +34,8 @@ internal data class StudySessionSummary(
     val todayMinutes: Int,
     val flashcardMinutesToday: Int,
     val recentMinutes: Int,
-    val hasRecentActivity: Boolean
+    val hasRecentActivity: Boolean,
+    val studiedDaysThisWeek: Set<DayOfWeek>
 )
 
 internal fun summarizeStudySessions(sessions: List<StudySessionEntity>, today: StudyDay): StudySessionSummary {
@@ -42,6 +46,11 @@ internal fun summarizeStudySessions(sessions: List<StudySessionEntity>, today: S
     var day = if (today.date in activeDates) today.date else today.date.minusDays(1)
     var streak = 0
     while (day in activeDates) { streak++; day = day.minusDays(1) }
+    val weekStart = today.date.with(previousOrSame(DayOfWeek.MONDAY))
+    val studiedDaysThisWeek = activeDates.asSequence()
+        .filter { it in weekStart..today.date }
+        .map { it.dayOfWeek }
+        .toSet()
     val recent = closed.maxByOrNull { it.endedAt!! }
     return StudySessionSummary(
         streakDays = streak,
@@ -50,6 +59,7 @@ internal fun summarizeStudySessions(sessions: List<StudySessionEntity>, today: S
         todayMinutes = (todaySessions.sumOf { it.activeDurationMs } / 60_000).toInt(),
         flashcardMinutesToday = (todaySessions.filter { it.sessionType == "VOCAB_REVIEW" }.sumOf { it.activeDurationMs } / 60_000).toInt(),
         recentMinutes = ((recent?.activeDurationMs ?: 0) / 60_000).toInt(),
-        hasRecentActivity = recent != null
+        hasRecentActivity = recent != null,
+        studiedDaysThisWeek = studiedDaysThisWeek
     )
 }

@@ -3,7 +3,17 @@
     <string name="home_greeting">CHÀO BUỔI SÁNG</string>
     <string name="home_streak">%1$d ngày liên tiếp</string>
     <string name="home_streak_caption">Chuỗi ngày học hiện tại</string>
-    <string name="home_sunday">CN</string>
+    <string-array name="home_streak_weekdays">
+        <item>T2</item>
+        <item>T3</item>
+        <item>T4</item>
+        <item>T5</item>
+        <item>T6</item>
+        <item>T7</item>
+        <item>CN</item>
+    </string-array>
+    <string name="home_streak_day_studied">Đã học</string>
+    <string name="home_streak_day_not_studied">Chưa học</string>
     <string name="home_today">Mục tiêu hôm nay</string>
     <string name="home_percent">%1$d%%</string>
     <string name="home_word_goal">%1$d / %2$d từ</string>
