@@ -1,0 +1,174 @@
+# VocaLens — AI-powered TOEIC Vocabulary Learning
+
+**VocaLens** là ứng dụng Android hỗ trợ học từ vựng tiếng Anh và luyện tập TOEIC, tích hợp trí tuệ nhân tạo để nhận diện vật thể qua camera và gợi ý từ vựng tương ứng.
+
+Dự án được thực hiện trong học phần **Lập trình di động** tại Trường Đại học Bách khoa, Đại học Đà Nẵng, năm 2026.
+
+## Tính năng chính
+
+- **Authentication:** Đăng ký, đăng nhập và quản lý tài khoản với Firebase Authentication.
+- **Vocabulary Management:** Tìm kiếm, lưu trữ và quản lý các bộ từ vựng.
+- **Flashcard Learning:** Học từ vựng bằng thẻ lật và theo dõi tiến độ ghi nhớ.
+- **AI Camera:** Nhận diện vật thể thực tế bằng CameraX và mô hình YOLOv8n-OIv7, chuyển kết quả thành từ vựng tiếng Anh.
+- **TOEIC Practice:** Học tiếng Anh thông qua video, podcast và các nội dung luyện tập.
+- **Learning Progress:** Theo dõi lịch sử học tập, streak và bảng xếp hạng XP.
+
+## Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| Mobile | Kotlin, Jetpack Compose |
+| Architecture | MVVM, Clean Architecture |
+| Local Database | Room |
+| Authentication | Firebase Authentication |
+| Cloud Database | Cloud Firestore |
+| Backend | Python, Firebase Cloud Functions |
+| Computer Vision | YOLOv8n-OIv7, TensorFlow Lite / LiteRT |
+| Camera | CameraX |
+| Background Sync | WorkManager |
+| Media | AndroidX Media3 |
+| Testing | JUnit, Android Instrumented Tests |
+
+## Project Structure
+
+```text
+TOEIC-APP/
+├── app/
+│   └── src/main/
+│       ├── java/com/luudev/vocalens/
+│       │   ├── data/
+│       │   ├── domain/
+│       │   └── presentation/
+│       └── assets/
+│           ├── yolov8n-oiv7.tflite
+│           ├── labels.txt
+│           ├── starter-decks.json
+│           └── practice-lessons.json
+├── functions/
+│   ├── application/
+│   ├── domain/
+│   ├── data/
+│   └── main.py
+├── tools/firebase/
+├── firestore.rules
+├── firebase.json
+└── README.md
+```
+
+## Getting Started
+
+### Requirements
+
+- Android Studio
+- Android SDK
+- JDK tương thích với Android Gradle Plugin
+- Firebase project
+- Thiết bị Android API 26 trở lên hoặc Android Emulator
+
+### Installation
+
+Clone repository:
+
+```bash
+git clone https://github.com/4lno/TOEIC-APP.git
+cd TOEIC-APP
+```
+
+Mở dự án trong Android Studio, cấu hình Firebase và đặt tệp `google-services.json` hợp lệ trong thư mục `app/`.
+
+Build trên Windows:
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+Cài đặt lên thiết bị:
+
+```powershell
+.\gradlew.bat installDebug
+```
+
+Không commit thông tin xác thực hoặc khóa bí mật lên repository.
+
+## AI Camera Workflow
+
+```text
+CameraX
+   ↓
+Image Capture
+   ↓
+YOLOv8n-OIv7 / TensorFlow Lite
+   ↓
+Object Detection
+   ↓
+Vocabulary Mapping
+   ↓
+English Vocabulary Result
+   ↓
+Save to Personal Collection
+```
+
+Ứng dụng sử dụng mô hình nhận diện được lưu tại:
+
+`app/src/main/assets/yolov8n-oiv7.tflite`
+
+Danh sách nhãn đối tượng:
+
+`app/src/main/assets/labels.txt`
+
+Theo báo cáo kỹ thuật, hệ thống lọc kết quả nhận diện với ngưỡng độ tin cậy trên 40%.
+
+## Testing
+
+Chạy unit tests:
+
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
+
+Chạy instrumented tests:
+
+```powershell
+.\gradlew.bat connectedDebugAndroidTest
+```
+
+**Kết quả ghi nhận trong báo cáo tháng 12/2026:**
+
+| Test Type | Reported Result |
+|---|---|
+| Unit Tests | 81/81 PASS |
+| Android Emulator Tests | 25/25 PASS |
+| Physical Device | Đã cài APK trên Vivo X100s Pro |
+| Camera UI Test | Còn ghi nhận lỗi crash trên thiết bị thật |
+
+Các số liệu trên là kết quả báo cáo của nhóm, không phải trạng thái kiểm thử CI hiện tại.
+
+Chi tiết Firebase Backend và Emulator: [functions/README.md](functions/README.md).
+
+## Contributors
+
+Dự án được phát triển bởi:
+
+| Member | Responsibilities |
+|---|---|
+| **Võ Thị Bích Loan** | UI/UX, Application Architecture, Testing, Documentation |
+| **Trương Đình Lưu** | Database, Flashcards, Practice Module, Firebase Backend |
+| **Huỳnh Vĩnh Tấn** | AI Camera, Computer Vision, CameraX, Object Detection Integration |
+
+**Supervisor:** TS. Lê Minh Trí.
+
+## Future Improvements
+
+- Cải thiện độ chính xác và hiệu năng nhận diện.
+- Mở rộng các chủ đề từ vựng TOEIC.
+- Tích hợp Spaced Repetition.
+- Phát triển thêm chức năng luyện phát âm.
+- Cá nhân hóa quá trình học tập.
+
+## Disclaimer
+
+VocaLens là dự án phục vụ mục đích học tập và nghiên cứu. Ứng dụng không phải sản phẩm chính thức của ETS hoặc TOEIC.
+
+---
+
+**Developed by VocaLens Team — University of Science and Technology, The University of Danang (2026).**
